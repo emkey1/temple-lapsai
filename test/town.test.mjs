@@ -17,7 +17,7 @@ import {
   unreadItems, knownCurses, identifyItem, unbindCurse,
   raiseCost, fallenMembers, raiseMember,
   hireMember,
-  RITES, riteById, enchantCost, enchantItem,
+  RITES, riteById, riteCount, enchantCost, enchantItem,
   haggleNote,
 } from '../public/js/town.js';
 
@@ -1154,4 +1154,44 @@ test('an award of nothing pays nothing', () => {
   assert.equal(p.xp, before, 'gainXP(0) paid a point');
   g.gainXP(0.2);
   assert.equal(p.xp, before + 1, 'a real award, however small, is still worth a point');
+});
+
+test('what a thing was made with is not counted as rites already paid for', () => {
+  /* riteCount read the whole bonus: the first Warding on Plate cost 1,117
+   * gold against 203 for an equal item without a bonus of its own, and a
+   * cursed blade's negative bonus dropped its rite to the 25-gold floor. */
+  const { g } = rig('rite-native', 0);
+  const ward = riteById('ward');
+  const keen = riteById('keen');
+  const plate = deepItem(getItemTemplate('plate'));
+  const bare = { ...deepItem(getItemTemplate('plate')), id: undefined, effects: {} };
+  assert.equal(riteCount(plate, 'ward'), 0, 'plate’s own armour was counted as rites');
+  assert.equal(enchantCost(plate, g, ward), enchantCost(bare, g, ward), 'native armour made the first rite dearer');
+
+  const cursed = applyCurse(deepItem(getItemTemplate('broadsword')), 2);
+  cursed.identified = true;
+  const plain = deepItem(getItemTemplate('broadsword'));
+  plain.value = cursed.value;
+  assert.equal(riteCount(cursed, 'keen'), 0, 'a curse was counted as rites, or as negative ones');
+  assert.equal(enchantCost(cursed, g, keen), enchantCost(plain, g, keen), 'a curse changed the price of the first rite');
+  const blessed = applyMagic(deepItem(getItemTemplate('broadsword')), 2);
+  assert.equal(riteCount(blessed, 'keen'), 0, 'an enchantment it was found with was counted as rites');
+});
+
+test('the rites laid are counted, and each costs more than the last', () => {
+  const { g, p } = rig('rite-count', 50000);
+  const plate = deepItem(getItemTemplate('plate'));
+  p.inventory.push(plate);
+  const costs = [];
+  for (let i = 0; i < 3; i++) {
+    costs.push(enchantCost(plate, g, riteById('ward')));
+    assert.ok(enchantItem(g, plate, 'ward'));
+  }
+  assert.equal(plate.rites.ward, 3);
+  assert.ok(costs[0] < costs[1] && costs[1] < costs[2], 'rites did not climb: ' + costs.join(','));
+  /* A thing worked before the record existed: its count comes from what it
+   * carries beyond its template. */
+  const old = deepItem(getItemTemplate('plate'));
+  old.effects.acBonus += 2;
+  assert.equal(riteCount(old, 'ward'), 2);
 });
