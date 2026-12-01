@@ -20,6 +20,8 @@ import {
   tilesetUrl, tilesetDefUrl, loadImage,
 } from './sprites.js';
 import { findPath } from './path.js';
+import { esc, num } from './html.js';
+import { mergeRegistry, sanitizeRegistry, sanitizeEntry, isSafeId } from './registry.js';
 import { memberPortrait, npcPortrait } from './portraits.js';
 import { ISO, isoToScreen, screenToIso, diamondPath, paintOrder, makeViewTest } from './iso.js';
 import {
@@ -240,40 +242,11 @@ let registry = {
   abilities: [],
 };
 
-/* A CHARACTER'S REGISTRY IS A SNAPSHOT, NOT THE TRUTH.
- *
- * Every save writes the whole registry into the character's record, and
- * loading one used to REPLACE the live registry with that snapshot — then
- * persist it over the top of localStorage. So: commission a dungeon, the
- * Library certifies it and prints its blurb, reload, press CONTINUE, and the
- * save's older snapshot overwrites it in the game AND on disk. The server
- * still has it in data/expansions.json, so the next boot installs it again
- * and the next CONTINUE wipes it again, for ever. That is the playtest's
- * dungeon that "is not visible even after reloading".
- *
- * Registry entries are keyed by id and are only ever added, so the honest
- * operation is a union. What is already known wins on a collision, because it
- * came from the server or from a later boot; anything only the save has is
- * kept, because it may be the one machine that ever saw it. */
-function mergeRegistry(base, extra) {
-  const out = { items: [], monsters: [], dungeons: [], abilities: [] };
-  for (const key of Object.keys(out)) {
-    const seen = new Set();
-    for (const list of [base && base[key], extra && extra[key]]) {
-      for (const e of (Array.isArray(list) ? list : [])) {
-        if (!e || !e.id || seen.has(e.id)) continue;
-        seen.add(e.id);
-        out[key].push(e);
-      }
-    }
-  }
-  return out;
-}
-
+/* mergeRegistry lives in registry.js, beside the checks it applies. */
 function loadRegistry() {
   try {
     const raw = localStorage.getItem(REGISTRY_KEY);
-    if (raw) registry = JSON.parse(raw);
+    if (raw) registry = sanitizeRegistry(JSON.parse(raw));
   } catch (e) { /* ignore */ }
   return registry;
 }
@@ -350,7 +323,7 @@ function makeUI() {
      * near the entrance, and dropping in four floors below them turned
      * every hand-in into a climb. Ask. */
     askDepth: (d, known, go) => {
-      const box = townCard('depth-card', d.name.toUpperCase(),
+      const box = townCard('depth-card', esc(d.name.toUpperCase()),
         'The stairs are known as far as floor ' + (known + 1) + '. The upper halls are swept — but the living are near the door.',
         '<div class="row">' +
           '<button id="btn-depth-deep">DOWN TO FLOOR ' + (known + 1) + '</button>' +
@@ -3488,7 +3461,7 @@ function itemIcon(tpl) {
   if (tpl.kind === 'potion') return '¶';
   if (tpl.kind === 'scroll') return '?';
   if (tpl.kind === 'treasure') return '$';
-  return (tpl.glyph || 'o')[0];
+  return esc(String(tpl.glyph || 'o')[0]);
 }
 
 /* What the button will actually do, so the label cannot lie — which it did,
@@ -3528,7 +3501,7 @@ function descRow(it, p) {
 }
 
 function flavorTitle(it) {
-  return it && it.flavor ? ' title="' + esc(it.flavor).replace(/"/g, '&quot;') + '"' : '';
+  return it && it.flavor ? ' title="' + esc(it.flavor) + '"' : '';
 }
 
 function renderGear(g) {
@@ -3604,9 +3577,6 @@ function renderGear(g) {
 }
 
 /* ---------------- codex ---------------- */
-function esc(t) {
-  return String(t == null ? '' : t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-}
 
 /* The chronicle opens as you go: two eras to begin with, one more per sanctum
  * conquered. A codex you have already read to the end is not a reward. */
@@ -4159,11 +4129,11 @@ function renderLedger() {
   const chars = playable(localStorage);
   const rows = chars.length ? chars.map((c) => {
     const cls = (CLASSES[c.cls] || {}).name || c.cls;
-    const here = c.where ? esc(c.where) + ' · floor ' + (c.floor || 1) : 'not yet gone down';
+    const here = c.where ? esc(c.where) + ' · floor ' + num(c.floor, 1) : 'not yet gone down';
     return '<div class="ledger-row' + (c.fallen ? ' fallen' : '') + '">' +
-      '<span class="who"><b>' + esc(c.name) + '</b> <span class="tiny">' + esc(cls) + ' · level ' + (c.level || 1) +
+      '<span class="who"><b>' + esc(c.name) + '</b> <span class="tiny">' + esc(cls) + ' · level ' + num(c.level, 1) +
       (c.fallen ? ' · <b>FALLEN</b>' : '') + '</span>' +
-      '<span class="where">' + here + ' · ' + (c.gold || 0) + ' gp · saved ' + whenSaved(c.savedAt) + '</span></span>' +
+      '<span class="where">' + here + ' · ' + num(c.gold) + ' gp · saved ' + whenSaved(c.savedAt) + '</span></span>' +
       '<button data-open="' + esc(c.id) + '">' + (c.fallen ? 'RAISE (half your gold)' : 'PLAY') + '</button>' +
       '<button class="mini" data-export="' + esc(c.id) + '" title="Download this adventurer as a file">EXPORT</button>' +
       '<button data-forget="' + esc(c.id) + '">ERASE</button>' +
@@ -4695,11 +4665,16 @@ function installExpansion(exp) {
   const type = exp.type || exp._t;
   if (type === 'dungeon') {
     const id = exp.id || ('exp-' + Math.random().toString(36).slice(2, 8));
+    /* An expansions file can be edited by hand or handed over, so what it
+     * says is checked here as well as on the server that first wrote it. */
+    if (!isSafeId(id)) return false;
     /* Returning the id (not bare true) lets a fresh commission be signposted
      * against the gates it was actually registered with. */
     if (registry.dungeons.some((d) => d.id === id)) return id;
-    const monsters = (exp.monsters || []).map((m, i) => ({ ...normaliseMonster(m), id: id + '-m' + i, type: 'monster' }));
-    const boss = exp.boss ? { ...normaliseMonster(exp.boss), id: id + '-boss', type: 'monster' } : null;
+    const monsters = (Array.isArray(exp.monsters) ? exp.monsters : [])
+      .map((m, i) => sanitizeEntry('monsters', { ...normaliseMonster(m), id: id + '-m' + i }))
+      .filter(Boolean);
+    const boss = exp.boss ? sanitizeEntry('monsters', { ...normaliseMonster(exp.boss), id: id + '-boss' }) : null;
     if (boss) registry.monsters = registry.monsters.filter((m) => m.id !== boss.id);
     if (boss) registry.monsters.push(boss);
     for (const m of monsters) {
@@ -4709,8 +4684,8 @@ function installExpansion(exp) {
     /* The gate the company may actually open: the model's floor, capped at the
      * company's own level. The chart's band is floored to the same number, so
      * the sign and the door never disagree. */
-    const gate = Math.min(exp.minLevel || 0, game ? game.companyLevel() : (exp.minLevel || 0));
-    registry.dungeons.push({
+    const gate = Math.min(num(exp.minLevel), game ? game.companyLevel() : num(exp.minLevel));
+    registry.dungeons.push(sanitizeEntry('dungeons', {
       id, type: 'dungeon',
       name: exp.name, title: exp.title, flavor: exp.flavor,
       floors: exp.floors || 3, theme: exp.theme || 'temple', threat: exp.threat || 0,
@@ -4729,25 +4704,17 @@ function installExpansion(exp) {
       region: exp.region || null,
       regionNote: exp.regionNote || '',
       written: true,
-    });
+    }));
     return id;
   }
-  if (type === 'monster') {
+  const lists = { monster: 'monsters', item: 'items', ability: 'abilities' };
+  if (lists[type]) {
+    const key = lists[type];
     const id = exp.id || ('exp-' + Math.random().toString(36).slice(2, 8));
-    registry.monsters = registry.monsters.filter((m) => m.id !== id);
-    registry.monsters.push({ ...normaliseMonster(exp), id, type: 'monster' });
-    return true;
-  }
-  if (type === 'item') {
-    const id = exp.id || ('exp-' + Math.random().toString(36).slice(2, 8));
-    registry.items = registry.items.filter((i) => i.id !== id);
-    registry.items.push({ ...exp, id, type: 'item' });
-    return true;
-  }
-  if (type === 'ability') {
-    const id = exp.id || ('exp-' + Math.random().toString(36).slice(2, 8));
-    registry.abilities = registry.abilities.filter((a) => a.id !== id);
-    registry.abilities.push({ ...exp, id, type: 'ability' });
+    const clean = sanitizeEntry(key, { ...(type === 'monster' ? normaliseMonster(exp) : exp), id });
+    if (!clean) return false;
+    registry[key] = registry[key].filter((x) => x.id !== id);
+    registry[key].push(clean);
     return true;
   }
   return false;

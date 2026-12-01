@@ -70,7 +70,7 @@ test('no item carries an effect the description cannot name', () => {
 /* And the mirror of it: an effect the engine acts on that no item happens to
  * carry yet is still an effect the oracle may write. */
 test('every effect the validator accepts can be described', () => {
-  const src = fs.readFileSync(new URL('../lib/expansion.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../public/js/expansion.js', import.meta.url), 'utf8');
   const validated = [...src.matchAll(/if \('(\w+)' in e\)/g)].map((m) => m[1]);
   assert.ok(validated.length > 5, 'the validator stopped looking like itself');
   for (const k of validated) {
