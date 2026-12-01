@@ -24,6 +24,7 @@ export const WORLD = {
   history: [],
   factions: [],
   npcs: [],
+  townsfolk: [],
   storyArcs: [],
   keeper: null,
   region: null,
@@ -36,6 +37,7 @@ export function registerWorldContent(content) {
   if (Array.isArray(content.history)) WORLD.history.push(...content.history);
   if (Array.isArray(content.factions)) WORLD.factions.push(...content.factions);
   if (Array.isArray(content.npcs)) WORLD.npcs.push(...content.npcs);
+  if (Array.isArray(content.townsfolk)) WORLD.townsfolk.push(...content.townsfolk);
   if (Array.isArray(content.storyArcs)) WORLD.storyArcs.push(...content.storyArcs);
   if (content.keeper && typeof content.keeper === 'object') WORLD.keeper = content.keeper;
   if (content.region && typeof content.region === 'object') WORLD.region = content.region;
@@ -108,8 +110,9 @@ export function getFaction(id) {
   return WORLD.factions.find((f) => f.id === id) || null;
 }
 
+/* Anyone the world can name: the dungeon cast first, then the townsfolk. */
 export function getNPC(id) {
-  return WORLD.npcs.find((n) => n.id === id) || null;
+  return WORLD.npcs.find((n) => n.id === id) || WORLD.townsfolk.find((n) => n.id === id) || null;
 }
 
 export function arcForDungeon(dungeonId) {

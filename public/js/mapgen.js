@@ -5,6 +5,15 @@
 
 import { RNG, hashSeed } from './rng.js';
 import { getTheme, dungeonLevelBand } from './base.js';
+import { getNPC } from './world.js';
+
+/* The people of the towns and the road are written in lore.js with everyone
+ * else (LORE.townsfolk); the generators only say where they stand. */
+function cast(id) {
+  const tpl = getNPC(id);
+  if (!tpl) throw new Error('lore.js has no townsfolk card for "' + id + '"');
+  return tpl;
+}
 
 export const T = {
   WALL: 0,
@@ -868,67 +877,23 @@ export function generateTownFloor(dungeons) {
   const post = (spot, tpl) => npcs.push({ tpl, x: spot.x, y: spot.y });
 
   /* The keepers: counters with faces. */
-  post(house(12, 10, 4), { id: 'provisioner', name: 'The Provisioner', sex: 'female', color: 'gold', service: 'shop',
-    desc: 'Buys what you haul up, sells what the dark is stingy with.' });
-  post(house(27, 10, 4), { id: 'lector', name: 'The Lector', sex: 'male', color: 'cyan', service: 'sage',
-    desc: 'Reads runes for coin. For the curse itself, the temple\u2019s bell.' });
-  post(house(40, 8, 6), { id: 'innkeep', name: 'The Drowned Lantern', sex: 'male', color: 'amber', service: 'inn',
-    desc: 'A tavern with three rooms and one price. The lantern over the door was pulled from the flooded floor.' });
-  post(house(12, 27, 5), { id: 'muster', name: 'The Muster', sex: 'female', color: 'brightgreen', service: 'muster',
-    desc: 'Sword-arms fresh off the road, seasoned for a price.' });
+  post(house(12, 10, 4), cast('provisioner'));
+  post(house(27, 10, 4), cast('lector'));
+  post(house(40, 8, 6), cast('innkeep'));
+  post(house(12, 27, 5), cast('muster'));
   /* The temple: tall, quiet, and busiest of all in a town that lives off
    * a cursed ruin. The vicar unbinds for gold; the Lector only reads. */
-  post(house(30, 24, 6), { id: 'vicar', name: 'The Little Temple', sex: 'female', color: 'white', service: 'temple',
-    desc: 'A bell, a basin, and a vicar who loosens what the dark ties. Curses lifted, for gold.' });
+  post(house(30, 24, 6), cast('vicar'));
 
   /* The residents: doors worth knocking on, words that answer offline —
    * topics keyword-match, fallbacks catch the rest. */
-  post(house(25, 30, 3), {
-    id: 'maren', name: 'Maren', sex: 'female', title: 'the ferrier\u2019s widow', color: 'white',
-    intro: 'You have the look of the stairs about you. My Aldous had it too, before the temple kept him.',
-    topics: [
-      { keys: ['temple', 'stairs'], replies: ['The temple took my husband and gave back his boots. Mind the water on the lower floors \u2014 he never did.'] },
-      { keys: ['husband', 'aldous'], replies: ['Aldous. He shod horses and then he shod himself for the dark, and only one trade paid.'] },
-      { keys: ['lector'], replies: ['The Lector reads true, but count your change. Grief has not made me generous.'] },
-      { keys: ['water', 'drain'], replies: ['The drains under the temple are not empty. That is all I will say with the light going.'] },
-    ],
-    fallbacks: [
-      'The green is quiet. Keep it so.',
-      'Buy your draughts before you go down, not after you need them.',
-    ],
-  });
+  post(house(25, 30, 3), cast('maren'));
   /* Old Casp moved house twice: his first plot hid the temple's vicar
    * behind his roofline, and the second put HIM behind the southern
    * treeline's crags. He keeps a cottage on the north-east green now,
    * on the lane to the mouths, where nothing stands in front of anyone. */
-  post(house(44, 17, 3), {
-    id: 'casp', name: 'Old Casp', sex: 'male', title: 'a digger of long standing', color: 'amber',
-    intro: 'I dug half the cellars in this town and one grave I regret. Ask, or move along.',
-    topics: [
-      { keys: ['grave'], replies: ['Not mine to open again. But the gravedigger\u2019s girl grew up strong \u2014 turned earth is good soil.'] },
-      { keys: ['dig', 'cellar', 'stone'], replies: ['Every cellar in the Whetstone hits stone at six feet. The same stone the temple is cut from. Think on that.'] },
-      { keys: ['bone'], replies: ['You will see bones down there laid neat as cutlery. Nothing lays bones neat but hands.'] },
-      { keys: ['gold'], replies: ['Gold from below spends the same as gold from above. It just remembers where it has been.'] },
-    ],
-    fallbacks: [
-      'These hands have opinions, and they are all about shovels.',
-      'The mouths in the east field were dug from BELOW. Chew on that one.',
-    ],
-  });
-  post(house(46, 25, 3), {
-    id: 'tilda', name: 'Tilda', sex: 'female', title: 'keeper of the smallest cottage', color: 'brightgreen',
-    intro: 'The lamps burn all night here since the company came. I find I sleep better for it.',
-    topics: [
-      { keys: ['lantern', 'inn', 'tavern'], replies: ['The Drowned Lantern? Good beds, honest ale, and the innkeep waters nothing but the horses.'] },
-      { keys: ['muster'], replies: ['The Muster\u2019s people are braver than their prices suggest. Tip them.'] },
-      { keys: ['whetstone', 'town', 'name'], replies: ['They named the town for the temple steps \u2014 the stone that keeps the knives of the world sharp.'] },
-      { keys: ['company', 'east'], replies: ['Yours is the fourth company I have seen walk east. Walk back west. The others did not.'] },
-    ],
-    fallbacks: [
-      'Mind the pond. The geese are worse than the kobolds.',
-      'If you find a blue door down there, Old Casp owes me a story about it.',
-    ],
-  });
+  post(house(44, 17, 3), cast('casp'));
+  post(house(46, 25, 3), cast('tilda'));
 
   /* The pond, and the green\u2019s old market cross. */
   for (let y = 19; y <= 22; y++) {
@@ -1060,44 +1025,12 @@ export function generateReachFloor(dungeons) {
   const npcs = [];
   const post = (spot, tpl) => npcs.push({ tpl, x: spot.x, y: spot.y });
 
-  post(house(14, 12, 4), {
-    id: 'reach-chandler', name: 'The Chandler', sex: 'female', color: 'gold', service: 'shop',
-    desc: 'Oil, rope, and draughts; buys whatever the sea gives back.',
-  });
-  post(house(28, 10, 4), {
-    id: 'reach-reader', name: 'The Tide-Reader', sex: 'male', color: 'cyan', service: 'sage',
-    desc: 'Reads what the water left in your pack, for coin.',
-  });
-  post(house(38, 14, 5), {
-    id: 'reach-innkeep', name: 'The Salt House', sex: 'female', color: 'amber', service: 'inn',
-    desc: 'Beds, salt fish, and a fire that never quite dries the walls.',
-  });
+  post(house(14, 12, 4), cast('reach-chandler'));
+  post(house(28, 10, 4), cast('reach-reader'));
+  post(house(38, 14, 5), cast('reach-innkeep'));
 
-  post(house(16, 26, 3), {
-    id: 'reach-netmender', name: 'Essa', sex: 'female', title: 'a netmender', color: 'white',
-    intro: 'You are up from the Whetstone, then. We can smell the hill on you. Sit, and mind the wet.',
-    topics: [
-      { keys: ['sea', 'tide', 'water'], replies: ['The sea gives back what it takes, only it keeps it a while first. What comes up after is never in the mood to be thanked.'] },
-      { keys: ['drowned', 'quarter', 'lower town'], replies: ['The lower town is still down there. We do not go in. The lamps are lit and somebody is at home, and that is the whole of what I will say.'] },
-      { keys: ['reach', 'coast'], replies: ['They call it the Far Reach because it is the far one of what is left. There were other towns once.'] },
-    ],
-    fallbacks: [
-      'Mind the quay. The green water is deeper than it looks.',
-      'Everything here smells of fish, and salt, and loss. Not always in that order.',
-    ],
-  });
-  post(house(30, 28, 3), {
-    id: 'reach-salvager', name: 'Orrin', sex: 'male', title: 'a salvager', color: 'brightgreen',
-    intro: 'Anything comes up, I buy it or I dive for it. Talk quick — the tide is turning.',
-    topics: [
-      { keys: ['salvage', 'buy', 'gold'], replies: ['I pay for what the water left. I do not ask what else it left on you.'] },
-      { keys: ['family', 'families', 'whetstone'], replies: ['The four families send a man down the coast every season. He does not like it here. Good.'] },
-    ],
-    fallbacks: [
-      'The tide is turning. Come back at the ebb.',
-      'I have dived that quarter. That is all I will say about it.',
-    ],
-  });
+  post(house(16, 26, 3), cast('reach-netmender'));
+  post(house(30, 28, 3), cast('reach-salvager'));
 
   /* The mouths: the drowned quarter first, and then every way down the
    * Whetstone's field had no room for, in two columns along the eastern
@@ -1213,41 +1146,10 @@ export function generateRoadFloor(opts) {
   /* A pedlar who works the road both ways, and a toll-man at the crossing. */
   const pedlarSpot = findSpot(tiles, rooms, roadBack, rng, 6, null, [bodies, goods]) || { x: mid.x, y: mid.y + 1 };
   const npcs = [{
-    tpl: {
-      id: 'road-pedlar', name: 'A Pedlar', sex: 'male', title: 'working the coast road', color: 'amber',
-      intro: 'You are on the coast road, then. I walk it both ways and sell to whoever is headed the other. Ask, or buy nothing — I will not mind.',
-      topics: [
-        { keys: ['road', 'coast', 'walk'], replies: ['I walk it both ways, every season. The toll-men come and go; the road stays.'] },
-        { keys: ['buy', 'sell', 'wares', 'goods'], replies: ['Nothing on me you cannot get in a town, and no town nearer than either end. Walk on.'] },
-        { keys: ['camp', 'fire', 'rest'], replies: ['There is an old fire ring a way on. Somebody keeps it swept. I do not ask who.'] },
-        { keys: ['drowned', 'quarter', 'sea'], replies: ['Whatever the sea gives back, the Far Reach sells. I buy none of it. It remembers being people.'] },
-      ],
-      fallbacks: [
-        'The road is long. Keep your eyes on it, and your coin where you can feel it.',
-        'I have nothing worth your time, and you have nothing worth mine. Walk on.',
-      ],
-    }, x: pedlarSpot.x, y: pedlarSpot.y,
+    tpl: cast('road-pedlar'), x: pedlarSpot.x, y: pedlarSpot.y,
   }];
   const tollAt = path.find((p) => p.x === fordX - 1) || path[Math.max(0, path.length - 2)] || mid;
-  npcs.push({ tpl: {
-    id: 'road-tollman', name: 'A Toll-Man', sex: 'male', title: 'of the high crossings', color: 'rust', service: 'toll',
-    intro: 'You are at the crossing, so you are on the road, so you are on OUR road. The toll is mine to take and yours to pay. Or go round through the thorns and lose a boot. Talk.',
-    topics: [
-      { keys: ['toll', 'pay', 'price', 'cost'], replies: ['A few coins for a dry crossing. Cheaper than the thorns, cheaper than the water, cheaper than arguing with me.'] },
-      { keys: ['road', 'crossing', 'ford', 'bridge'], replies: ['Every road out of the Reach crosses water somewhere, and every crossing is crewed. That is not greed. That is geography, with a rate on it.'] },
-      { keys: ['chute', 'crews', 'wererat'], replies: ['The Chute crews run the low water; we take the high crossings. Same book, different page — and you reek of the other page.'] },
-      { keys: ['who are you', 'your name', 'yourself'], replies: ['A toll-man. The road is long, the water is cold, and somebody has to stand here. It may as well be somebody who charges.'] },
-      { keys: ['hello', 'hail', 'greet'], replies: ['Toll first. Then talk, if you have paid and still want to.'] },
-      { keys: ['help', 'advice'], replies: ['Pay the toll. It is the only advice on this road worth the coin, and the coin is the point.'] },
-      { keys: ['drowned', 'quarter', 'sea'], replies: ['The Far Reach is down the coast. We do not crew the sea. Nobody crews the sea.'] },
-      { keys: ['this place', 'where am i', 'crossing'], replies: ['The high crossing, halfway. Water one side, thorns the other, a toll in the middle.'] },
-    ],
-    fallbacks: [
-      'The toll-man taps his staff on the stone. “Toll.”',
-      '“You can pay me, or you can swim,” he says. “The rate is better than the swim.”',
-      'He looks past you down the road, at whoever is next. “Toll first. Everything else after.”',
-    ],
-  }, x: tollAt.x, y: tollAt.y });
+  npcs.push({ tpl: cast('road-tollman'), x: tollAt.x, y: tollAt.y });
 
   return {
     w: W, h: H, tiles, rooms: [], monsters, items, npcs,

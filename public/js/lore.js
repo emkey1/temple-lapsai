@@ -520,6 +520,127 @@ export const LORE = {
     { text: 'A stone marker for the high crossing, its distances planed down to blanks. The road is longer than it was.' },
     { text: 'A pedlar going the other way pays you a coin for the direction of the next town, and does not say why he is in a hurry.', gold: 8 }
   ],
+  /* THE TOWNSFOLK: the keepers, the residents, and the two people of the road.
+   * They lived inside the town generators in mapgen.js, which meant the world
+   * could not name them — getNPC of Maren came back null, so the server’s voice for
+   * them had to believe whatever card the client sent. They are written here
+   * with everyone else now; mapgen only says where they stand. Kept apart
+   * from `npcs` (the dungeon cast), whose members carry a faction, a floor
+   * and a four-rung greeting ladder that these do not. */
+  townsfolk: [
+    { id: 'provisioner', name: 'The Provisioner', sex: 'female', color: 'gold', service: 'shop',
+      desc: 'Buys what you haul up, sells what the dark is stingy with.', town: 'the-whetstone' },
+    { id: 'lector', name: 'The Lector', sex: 'male', color: 'cyan', service: 'sage',
+      desc: 'Reads runes for coin. For the curse itself, the temple\u2019s bell.', town: 'the-whetstone' },
+    { id: 'innkeep', name: 'The Drowned Lantern', sex: 'male', color: 'amber', service: 'inn',
+      desc: 'A tavern with three rooms and one price. The lantern over the door was pulled from the flooded floor.', town: 'the-whetstone' },
+    { id: 'muster', name: 'The Muster', sex: 'female', color: 'brightgreen', service: 'muster',
+      desc: 'Sword-arms fresh off the road, seasoned for a price.', town: 'the-whetstone' },
+    { id: 'vicar', name: 'The Little Temple', sex: 'female', color: 'white', service: 'temple',
+      desc: 'A bell, a basin, and a vicar who loosens what the dark ties. Curses lifted, for gold.', town: 'the-whetstone' },
+    {
+      id: 'maren', name: 'Maren', sex: 'female', title: 'the ferrier\u2019s widow', color: 'white',
+      intro: 'You have the look of the stairs about you. My Aldous had it too, before the temple kept him.',
+      topics: [
+        { keys: ['temple', 'stairs'], replies: ['The temple took my husband and gave back his boots. Mind the water on the lower floors \u2014 he never did.'] },
+        { keys: ['husband', 'aldous'], replies: ['Aldous. He shod horses and then he shod himself for the dark, and only one trade paid.'] },
+        { keys: ['lector'], replies: ['The Lector reads true, but count your change. Grief has not made me generous.'] },
+        { keys: ['water', 'drain'], replies: ['The drains under the temple are not empty. That is all I will say with the light going.'] },
+      ],
+      fallbacks: [
+        'The green is quiet. Keep it so.',
+        'Buy your draughts before you go down, not after you need them.',
+      ], town: 'the-whetstone' },
+    {
+      id: 'casp', name: 'Old Casp', sex: 'male', title: 'a digger of long standing', color: 'amber',
+      intro: 'I dug half the cellars in this town and one grave I regret. Ask, or move along.',
+      topics: [
+        { keys: ['grave'], replies: ['Not mine to open again. But the gravedigger\u2019s girl grew up strong \u2014 turned earth is good soil.'] },
+        { keys: ['dig', 'cellar', 'stone'], replies: ['Every cellar in the Whetstone hits stone at six feet. The same stone the temple is cut from. Think on that.'] },
+        { keys: ['bone'], replies: ['You will see bones down there laid neat as cutlery. Nothing lays bones neat but hands.'] },
+        { keys: ['gold'], replies: ['Gold from below spends the same as gold from above. It just remembers where it has been.'] },
+      ],
+      fallbacks: [
+        'These hands have opinions, and they are all about shovels.',
+        'The mouths in the east field were dug from BELOW. Chew on that one.',
+      ], town: 'the-whetstone' },
+    {
+      id: 'tilda', name: 'Tilda', sex: 'female', title: 'keeper of the smallest cottage', color: 'brightgreen',
+      intro: 'The lamps burn all night here since the company came. I find I sleep better for it.',
+      topics: [
+        { keys: ['lantern', 'inn', 'tavern'], replies: ['The Drowned Lantern? Good beds, honest ale, and the innkeep waters nothing but the horses.'] },
+        { keys: ['muster'], replies: ['The Muster\u2019s people are braver than their prices suggest. Tip them.'] },
+        { keys: ['whetstone', 'town', 'name'], replies: ['They named the town for the temple steps \u2014 the stone that keeps the knives of the world sharp.'] },
+        { keys: ['company', 'east'], replies: ['Yours is the fourth company I have seen walk east. Walk back west. The others did not.'] },
+      ],
+      fallbacks: [
+        'Mind the pond. The geese are worse than the kobolds.',
+        'If you find a blue door down there, Old Casp owes me a story about it.',
+      ], town: 'the-whetstone' },
+    {
+      id: 'reach-chandler', name: 'The Chandler', sex: 'female', color: 'gold', service: 'shop',
+      desc: 'Oil, rope, and draughts; buys whatever the sea gives back.', town: 'far-reach' },
+    {
+      id: 'reach-reader', name: 'The Tide-Reader', sex: 'male', color: 'cyan', service: 'sage',
+      desc: 'Reads what the water left in your pack, for coin.', town: 'far-reach' },
+    {
+      id: 'reach-innkeep', name: 'The Salt House', sex: 'female', color: 'amber', service: 'inn',
+      desc: 'Beds, salt fish, and a fire that never quite dries the walls.', town: 'far-reach' },
+    {
+      id: 'reach-netmender', name: 'Essa', sex: 'female', title: 'a netmender', color: 'white',
+      intro: 'You are up from the Whetstone, then. We can smell the hill on you. Sit, and mind the wet.',
+      topics: [
+        { keys: ['sea', 'tide', 'water'], replies: ['The sea gives back what it takes, only it keeps it a while first. What comes up after is never in the mood to be thanked.'] },
+        { keys: ['drowned', 'quarter', 'lower town'], replies: ['The lower town is still down there. We do not go in. The lamps are lit and somebody is at home, and that is the whole of what I will say.'] },
+        { keys: ['reach', 'coast'], replies: ['They call it the Far Reach because it is the far one of what is left. There were other towns once.'] },
+      ],
+      fallbacks: [
+        'Mind the quay. The green water is deeper than it looks.',
+        'Everything here smells of fish, and salt, and loss. Not always in that order.',
+      ], town: 'far-reach' },
+    {
+      id: 'reach-salvager', name: 'Orrin', sex: 'male', title: 'a salvager', color: 'brightgreen',
+      intro: 'Anything comes up, I buy it or I dive for it. Talk quick — the tide is turning.',
+      topics: [
+        { keys: ['salvage', 'buy', 'gold'], replies: ['I pay for what the water left. I do not ask what else it left on you.'] },
+        { keys: ['family', 'families', 'whetstone'], replies: ['The four families send a man down the coast every season. He does not like it here. Good.'] },
+      ],
+      fallbacks: [
+        'The tide is turning. Come back at the ebb.',
+        'I have dived that quarter. That is all I will say about it.',
+      ], town: 'far-reach' },
+    {
+      id: 'road-pedlar', name: 'A Pedlar', sex: 'male', title: 'working the coast road', color: 'amber',
+      intro: 'You are on the coast road, then. I walk it both ways and sell to whoever is headed the other. Ask, or buy nothing — I will not mind.',
+      topics: [
+        { keys: ['road', 'coast', 'walk'], replies: ['I walk it both ways, every season. The toll-men come and go; the road stays.'] },
+        { keys: ['buy', 'sell', 'wares', 'goods'], replies: ['Nothing on me you cannot get in a town, and no town nearer than either end. Walk on.'] },
+        { keys: ['camp', 'fire', 'rest'], replies: ['There is an old fire ring a way on. Somebody keeps it swept. I do not ask who.'] },
+        { keys: ['drowned', 'quarter', 'sea'], replies: ['Whatever the sea gives back, the Far Reach sells. I buy none of it. It remembers being people.'] },
+      ],
+      fallbacks: [
+        'The road is long. Keep your eyes on it, and your coin where you can feel it.',
+        'I have nothing worth your time, and you have nothing worth mine. Walk on.',
+      ], town: 'road' },
+    {
+      id: 'road-tollman', name: 'A Toll-Man', sex: 'male', title: 'of the high crossings', color: 'rust', service: 'toll',
+      intro: 'You are at the crossing, so you are on the road, so you are on OUR road. The toll is mine to take and yours to pay. Or go round through the thorns and lose a boot. Talk.',
+      topics: [
+        { keys: ['toll', 'pay', 'price', 'cost'], replies: ['A few coins for a dry crossing. Cheaper than the thorns, cheaper than the water, cheaper than arguing with me.'] },
+        { keys: ['road', 'crossing', 'ford', 'bridge'], replies: ['Every road out of the Reach crosses water somewhere, and every crossing is crewed. That is not greed. That is geography, with a rate on it.'] },
+        { keys: ['chute', 'crews', 'wererat'], replies: ['The Chute crews run the low water; we take the high crossings. Same book, different page — and you reek of the other page.'] },
+        { keys: ['who are you', 'your name', 'yourself'], replies: ['A toll-man. The road is long, the water is cold, and somebody has to stand here. It may as well be somebody who charges.'] },
+        { keys: ['hello', 'hail', 'greet'], replies: ['Toll first. Then talk, if you have paid and still want to.'] },
+        { keys: ['help', 'advice'], replies: ['Pay the toll. It is the only advice on this road worth the coin, and the coin is the point.'] },
+        { keys: ['drowned', 'quarter', 'sea'], replies: ['The Far Reach is down the coast. We do not crew the sea. Nobody crews the sea.'] },
+        { keys: ['this place', 'where am i', 'crossing'], replies: ['The high crossing, halfway. Water one side, thorns the other, a toll in the middle.'] },
+      ],
+      fallbacks: [
+        'The toll-man taps his staff on the stone. “Toll.”',
+        '“You can pay me, or you can swim,” he says. “The rate is better than the swim.”',
+        'He looks past you down the road, at whoever is next. “Toll first. Everything else after.”',
+      ], town: 'road' },
+  ],
   npcs: [
     {
       id: 'hermit-ogil', faction: 'carriers-ubtao',
