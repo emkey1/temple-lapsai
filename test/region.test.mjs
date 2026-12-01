@@ -259,3 +259,23 @@ test('the first door of an over-strong sanctum says so, without shutting it', ()
     'nobody warned the level-one company at the door');
 });
 
+
+test('the map is a road, not a way out of a fight', () => {
+  /* The Scroll of Recall refuses with something awake at your heels; the
+   * region map did not ask, so pressing M was a free escape from any fight. */
+  const g = newGame('region-fight');
+  g.loadFloor(0);
+  const p = g.state.player;
+  const f = g.currentFloor;
+  f.monsters.length = 0;
+  const m = { t: { id: 'rf', name: 'Pursuer', glyph: 'p', tier: 1, hpMax: 20, ac: 10, toHit: 0,
+    damage: { dice: 1, sides: 4, bonus: 0 }, xp: 1, goldMin: 0, goldMax: 0, speed: 1, aggroRange: 8, props: [] },
+    x: p.x + 1, y: p.y, hp: 20, maxhp: 20, aggro: true, revealed: true };
+  f.monsters.push(m);
+  assert.equal(g.outOfCombat(), false, 'the rig is not in a fight');
+  assert.equal(g.travelTo('the-whetstone'), false, 'the map walked the company out of a fight');
+  assert.equal(p.dungeonId, 'temple', 'the company left anyway');
+  m.hp = 0;
+  assert.ok(g.travelTo('the-whetstone'), 'the road stayed shut once the fight was over');
+  assert.equal(g.inTown(), true);
+});
