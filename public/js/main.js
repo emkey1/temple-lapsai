@@ -3779,7 +3779,12 @@ function onKey(e) {
   }
   if (e.code === 'Numpad5' && !cardUp) { game.handleKey(' ', {}); e.preventDefault(); saveGame(); return; }
 
-  if (k >= '1' && k <= '9' && !cardUp) {
+  /* The digit ROW, by where the key is rather than what it types: on an
+   * AZERTY keyboard the unshifted top row types & é " ' ( and never fired an
+   * ability at all. e.code names the physical key on every layout. */
+  const digit = /^Digit([1-9])$/.test(e.code || '') && !e.shiftKey ? e.code.slice(5)
+    : (k >= '1' && k <= '9' ? k : null);
+  if (digit && !cardUp) {
     /* The digits fire the powers of whoever the SHEET shows — the numbers
      * on screen are the numbers that fire. For the member at the reins that
      * is the classic path; for a companion, between fights, it is the
@@ -3794,7 +3799,7 @@ function onKey(e) {
         return;
       }
       const abTheirs = game.allAbilities(shown);
-      const their = abTheirs[Number(k) - 1];
+      const their = abTheirs[Number(digit) - 1];
       if (their && their.kind !== 'passive') {
         game.castAs(shown, their.id);
         renderStats(game);
@@ -3804,7 +3809,7 @@ function onKey(e) {
       }
       return;
     }
-    const idx = Number(k) - 1;
+    const idx = Number(digit) - 1;
     const ab = game.allAbilities();
     if (ab[idx] && ab[idx].kind !== 'passive') {
       game.handleKey(null, { ability: ab[idx].id });
@@ -4216,7 +4221,11 @@ async function importCharacterFile(file) {
   const { id, data } = planned;
   let summary = { name: 'Imported adventurer', cls: 'fighter', level: 1, gold: 0, floor: 1, where: '' };
   try {
-    const g = makeGame();
+    /* A throwaway game, only to read the summary off — with no UI of its
+     * own. It was built by makeGame, wired to the live session, so the
+     * import's load-time repairs ("the shield goes to your pack") were
+     * written into the log of whatever game was being played. */
+    const g = new Game({ registry, ui: {} });
     g.restore(data.state);
     const p = g.state.player;
     const d = g.dungeonById(p.dungeonId);
@@ -4542,9 +4551,20 @@ function setExpandEnabled(on) {
   els.libSource.disabled = !on;
 }
 
+/* A request to the local server with a deadline. boot() waits on two of
+ * these before it wires a single button, and a server that accepted the
+ * connection and never answered left the title screen dead for good. On
+ * GitHub Pages there is no server at all, which answers fast (a 404); this is
+ * for the one that hangs. */
+function fetchWithin(url, opts = {}, ms = 4000) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms);
+  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(timer));
+}
+
 async function refreshOracle() {
   try {
-    const res = await fetch('/api/oracle', { headers: { 'Content-Type': 'application/json' } });
+    const res = await fetchWithin('/api/oracle', { headers: { 'Content-Type': 'application/json' } });
     serverReachable = res.ok;
     oracle = res.ok ? await res.json() : null;
   } catch {
@@ -4649,7 +4669,7 @@ function installExpansion(exp) {
 
 async function fetchExpansions() {
   try {
-    const res = await fetch('/api/expansions', { headers: { 'Content-Type': 'application/json' } });
+    const res = await fetchWithin('/api/expansions', { headers: { 'Content-Type': 'application/json' } });
     if (!res.ok) return;
     const list = await res.json();
     let changed = false;
@@ -4770,8 +4790,9 @@ function setBootNote() {
 async function boot() {
   migrateLegacyStorage();
   loadRegistry();
-  await refreshOracle();
-  await fetchExpansions();
+  /* Both at once: each has its own deadline, and waiting on them in turn
+   * doubled the worst case. */
+  await Promise.all([refreshOracle(), fetchExpansions()]);
 
   els.btnNew.onclick = () => beginCreate();
   els.btnContinue.onclick = () => doContinue();
