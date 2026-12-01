@@ -337,6 +337,10 @@ export class Game {
       totalKills: 0,
       floors: {},
       genVersion: GEN_VERSION,
+      /* Born under the unsplit rule, so there is no back pay owed. Without
+       * this the refund below ran on the first reload of every company
+       * founded since, and a level-5 four came back as a level-7 four. */
+      xpUnsplit: true,
       party: { members: [], active: 0 },
     });
   }
@@ -2504,7 +2508,10 @@ export class Game {
   gainXP(xp) {
     const members = this.livingMembers();
     if (!members.length) return;
-    const award = Math.max(1, Math.round(xp));
+    /* A real award is worth at least a point; an award of nothing is only
+     * a request to settle levels already earned (restore asks for that),
+     * and used to hand every living member a free point of experience. */
+    const award = xp > 0 ? Math.max(1, Math.round(xp)) : 0;
     for (const m of members) {
       m.xp += award;
       while (m.xp >= XP_FOR_LEVEL(m.level)) {

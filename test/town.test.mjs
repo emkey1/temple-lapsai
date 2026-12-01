@@ -1128,3 +1128,30 @@ test('a treasure sells at its face, and ordinary goods at the usual share', () =
   assert.ok(sellItem(g, gem));
   assert.ok(p.gold >= gem.value);
 });
+
+test('a company founded today is owed no back pay when it is reloaded', () => {
+  /* The refund was keyed on a flag that only restore() ever set, so the first
+   * reload of every NEW company paid it: a level-5 four came back level 7. */
+  const { g, p } = rig('t-backpay-fresh', 0);
+  for (const [n, c] of [['Blade', 'thief'], ['Ash', 'mage'], ['Vera', 'cleric']]) {
+    const m = makePlayer(n, c, initialStats(c));
+    m.dungeonId = p.dungeonId; m.floorIdx = p.floorIdx; m.gold = 0;
+    g.state.party.members.push(m);
+  }
+  for (const m of g.state.party.members) while (m.level < 5) g.levelUp(m);
+  const xp = g.state.party.members.map((m) => m.xp);
+  const raw = JSON.parse(JSON.stringify(g.save()));
+  const g2 = newGame('t-backpay-fresh-2', 'fighter');
+  g2.restore(raw);
+  assert.deepEqual(g2.state.party.members.map((m) => m.level), [5, 5, 5, 5], 'a fresh company was handed levels on reload');
+  assert.deepEqual(g2.state.party.members.map((m) => m.xp), xp, 'a reload paid experience nobody earned');
+});
+
+test('an award of nothing pays nothing', () => {
+  const { g, p } = rig('t-xp-zero', 0);
+  const before = p.xp;
+  g.gainXP(0);
+  assert.equal(p.xp, before, 'gainXP(0) paid a point');
+  g.gainXP(0.2);
+  assert.equal(p.xp, before + 1, 'a real award, however small, is still worth a point');
+});
