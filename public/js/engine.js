@@ -25,6 +25,13 @@ import { itemStackKey } from './base.js';
  * the player only discovers by hitting it is not a limit, it is a surprise. */
 export const PACK_LIMIT = 32;
 
+/* A pile of gold is coin and goes to the purse the moment it is touched; every
+ * other treasure is a thing you carry and sell. A coin with no template id at
+ * all is the shape the oldest tests and saves hand in. */
+export function isCoin(it) {
+  return !!it && it.kind === 'special' && (it.id === 'gold-pile' || !it.id);
+}
+
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /* Eight-way, now that both sides move diagonally. Anything that means
@@ -2100,8 +2107,9 @@ export class Game {
     if (tile === T.ALTAR) { this.useAltar(x, y); return; }
     const here = (floor.items || []).filter((it) => it.x === x && it.y === y);
     for (const it of here) {
-      if (it.auto) {
-        this.pickupItem(it.i);
+      /* Only what was actually lifted leaves the floor: a treasure walked
+       * over with every pack full stays where it lies. */
+      if (it.auto && this.pickupItem(it.i)) {
         this.rememberTake(it);
         this.forgetDrop(it);
         floor.items = floor.items.filter((f) => f !== it);
@@ -2224,15 +2232,28 @@ export class Game {
   }
 
   pickupItem(it, who) {
-    const p = who || this.state.player;
-    const me = p === this.state.player;
+    let p = who || this.state.player;
     if (!it) return false;
-    if (it.kind === 'special') {
+    /* COIN IS COIN; A TREASURE IS A THING. Only a pile of gold goes straight
+     * into the purse. Gems, idols and crowns used to be melted into gold on
+     * the spot, which made every undertaking that asks for them — Ogil's
+     * three godlings first among them — impossible to close: the quest reads
+     * the company's packs, and nothing ever reached one. They are carried
+     * now, and the Provisioner pays their full face for them. */
+    if (isCoin(it)) {
+      const me = p === this.state.player;
       const v = Math.round((it.value || 10) * this.goldMul());
       this.earnGold(v);
       this.uiLog((me ? 'Picked up ' : p.name + ' pockets ') + v + ' gold' + (it.name && it.name !== 'Pile of Gold' ? ' (' + it.name + ')' : '') + '.');
       return true;
     }
+    /* A treasure is lifted as it is walked over, so a full pack hands it to
+     * whoever in the company still has room rather than leaving it lying. */
+    if (it.kind === 'special' && p.inventory.length >= PACK_LIMIT) {
+      const room = this.livingMembers().find((m) => m.inventory && m.inventory.length < PACK_LIMIT);
+      if (room) p = room;
+    }
+    const me = p === this.state.player;
     if (p.inventory.length >= PACK_LIMIT) {
       this.log(me ? 'Your pack is full.' : p.name + '’s pack is full.');
       if (me) this.tip('pack', 'Your pack is full. The Provisioner buys what you haul up — sell, then come back for the rest.');

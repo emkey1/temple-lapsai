@@ -109,7 +109,11 @@ export function apparentValue(it) {
 }
 
 export function sellPrice(it, game) {
-  return Math.max(1, Math.floor(apparentValue(it) * PRICES.sellShare * (game ? sellLift(game) : 1)));
+  /* A treasure is bought at its face — "worth 40 gp to the right buyer" is
+   * the card's promise, and it is what lifting one used to pay on the spot
+   * before treasures were carried rather than melted into the purse. */
+  const share = it && it.kind === 'special' ? 1 : PRICES.sellShare;
+  return Math.max(1, Math.floor(apparentValue(it) * share * (game ? sellLift(game) : 1)));
 }
 
 /* `owner` is whichever member's pack the goods leave; the coin lands in the

@@ -1117,3 +1117,14 @@ test('haggle is worth what it says, and the counter says so', () => {
   assert.ok(after < before, 'ranking haggle did not cheapen the shelf');
   assert.match(haggleNote(g), /12% off/, 'the counter does not say what haggle bought');
 });
+
+test('a treasure sells at its face, and ordinary goods at the usual share', () => {
+  const { g, p } = rig('t-face', 0);
+  const gem = deepItem(getItemTemplate('gem'));
+  const dagger = deepItem(getItemTemplate('dagger'));
+  assert.ok(sellPrice(gem, g) >= gem.value, 'the right buyer paid less than the card promises');
+  assert.ok(sellPrice(dagger, g) < dagger.value, 'a dagger sold at its full worth');
+  p.inventory.push(gem);
+  assert.ok(sellItem(g, gem));
+  assert.ok(p.gold >= gem.value);
+});

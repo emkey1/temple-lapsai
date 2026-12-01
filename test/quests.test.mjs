@@ -12,7 +12,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame } from './helpers.mjs';
-import { makePlayer, initialStats } from '../public/js/engine.js';
+import { makePlayer, initialStats, PACK_LIMIT } from '../public/js/engine.js';
+import { T } from '../public/js/mapgen.js';
 import { QUESTS, questById, questsFrom, objectiveText } from '../public/js/quests.js';
 import { getItemTemplate } from '../public/js/base.js';
 import { deepItem } from '../public/js/dice.js';
@@ -88,6 +89,64 @@ test('what the company carries counts, wherever it is carried', () => {
   assert.equal(g.questProgressOf(q), 3, 'a companion’s pack did not count');
   assert.ok(g.completeQuest(q.id));
   assert.equal(buddy.inventory.filter((it) => it.id === 'statuette').length, 0, 'the porter kept the goods');
+});
+
+/* The test above hands the godlings straight into a pack, which is how this
+ * went unseen: in play, every gem, idol and crown was melted into the purse
+ * the moment it was walked over, so no gather or deliver quest that asked for
+ * one could ever be closed. These walk onto them through the real pickup. */
+function stepOnto(g, items) {
+  const p = g.state.player;
+  const f = g.currentFloor;
+  const dirs = [['d', 1, 0], ['a', -1, 0], ['s', 0, 1], ['w', 0, -1]];
+  for (const [key, dx, dy] of dirs) {
+    const x = p.x + dx, y = p.y + dy;
+    if (f.tiles[y] && f.tiles[y][x] === T.FLOOR && !(f.items || []).some((it) => it.x === x && it.y === y)) {
+      for (const i of items) f.items.push({ i, x, y, auto: true });
+      g.handleKey(key);
+      return { x, y };
+    }
+  }
+  throw new Error('no open floor beside the rig');
+}
+
+test('treasure walked over is carried, and a gather quest asking for it closes', () => {
+  const { g, p } = rig('q-walk');
+  g.acceptQuest('idols-for-ogil');
+  const q = questById('idols-for-ogil');
+  const purse = g.purse();
+  stepOnto(g, [0, 1, 2].map(() => deepItem(getItemTemplate('statuette'))));
+  assert.equal(p.inventory.filter((it) => it.id === 'statuette').length, 3, 'the idols were not carried');
+  assert.equal(g.purse(), purse, 'the idols were melted into the purse');
+  assert.ok(g.questSatisfied(q), 'three idols in the pack and the asking still open');
+  assert.ok(g.completeQuest(q.id));
+});
+
+test('a pile of gold walked over is still coin', () => {
+  const { g, p } = rig('q-coin');
+  const purse = g.purse();
+  stepOnto(g, [deepItem(getItemTemplate('gold-pile'))]);
+  assert.ok(g.purse() > purse, 'the coin was not paid');
+  assert.equal(p.inventory.some((it) => it.id === 'gold-pile'), false, 'a heap of coin was carried as a thing');
+});
+
+test('a treasure walked over with a full pack goes to a companion with room', () => {
+  const { g, p } = rig('q-full');
+  const buddy = makePlayer('Porter', 'thief', initialStats('thief'));
+  buddy.dungeonId = p.dungeonId; buddy.floorIdx = p.floorIdx; buddy.x = p.x; buddy.y = p.y; buddy.gold = 0;
+  g.state.party.members.push(buddy);
+  while (p.inventory.length < PACK_LIMIT) p.inventory.push(deepItem(getItemTemplate('dagger')));
+  stepOnto(g, [deepItem(getItemTemplate('gem'))]);
+  assert.ok(buddy.inventory.some((it) => it.id === 'gem'), 'a full pack dropped the gem instead of passing it on');
+});
+
+test('a treasure nobody has room for stays on the floor', () => {
+  const { g, p } = rig('q-nobody');
+  while (p.inventory.length < PACK_LIMIT) p.inventory.push(deepItem(getItemTemplate('dagger')));
+  const spot = stepOnto(g, [deepItem(getItemTemplate('gem'))]);
+  assert.deepEqual({ x: p.x, y: p.y }, spot, 'the rig did not step onto the gem');
+  assert.ok(g.currentFloor.items.some((it) => it.x === spot.x && it.y === spot.y && it.i.id === 'gem'),
+    'a gem nobody had room for vanished from the floor');
 });
 
 test('a slay quest counts only what dies after it was taken', () => {

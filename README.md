@@ -665,7 +665,9 @@ in the east field. Walking up to a keeper is how you ask for their trade.
 
 **The Provisioner** sells what the dungeon is stingy with (the shelf grows with each boss slain) and
 buys what you haul up — the Gemstone's card has said *"worth 40 gp to the right buyer"* since the
-beginning, and there is finally a buyer. The fence pays for **the look of a thing, not the truth of
+beginning, and there is finally a buyer. Only a pile of gold goes straight to the purse; gems, idols
+and crowns are **carried** — an undertaking may want them — and the Provisioner pays their full face.
+The fence pays for **the look of a thing, not the truth of
 it**: an unread +3 blade priced at four times its base would spill the enchantment through the price
 tag, and an unread curse would give itself away by being cheap.
 
