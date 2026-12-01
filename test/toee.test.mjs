@@ -878,3 +878,23 @@ test('what it wakes, it wakes no further off than a fight can reach', () => {
   g.tryMove(1, 0);
   assert.equal(far.aggro, false, 'the door was heard from further off than it should carry');
 });
+
+test('the route preview and the blow agree about who threatens a square', () => {
+  /* The preview kept its own copy of the rule and had drifted: it painted a
+   * step red after the creature had already spent its opening this round. */
+  const g = newGame('threat-agree', 'fighter');
+  const f = arena(g);
+  const p = g.state.player;
+  const m = beast(p.x + 1, p.y);
+  f.monsters.push(m);
+  assert.ok(g.leavingProvokes(p.x, p.y), 'an awake neighbour does not threaten');
+  m.aooTurn = g.turn;
+  assert.equal(g.leavingProvokes(p.x, p.y), false, 'a spent opening still threatens');
+  m.aooTurn = undefined;
+  m.stunned = 1;
+  assert.equal(g.leavingProvokes(p.x, p.y), false, 'a stunned creature threatens');
+  m.stunned = 0; m.submerged = true;
+  assert.equal(g.leavingProvokes(p.x, p.y), false, 'a creature under the water threatens');
+  m.submerged = false; m.x = p.x + 2;
+  assert.equal(g.leavingProvokes(p.x, p.y), false, 'a creature two steps off threatens');
+});

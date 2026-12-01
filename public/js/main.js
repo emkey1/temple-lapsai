@@ -1591,9 +1591,7 @@ function renderInitiative(g) {
  * preview paints those steps red, which is the threat display ToEE put on
  * the battle map: you see the cost before you spend it. */
 function leavesThreat(g, fromX, fromY) {
-  return (g.currentFloor.monsters || []).some((m) =>
-    m.hp > 0 && m.aggro && !(m.stunned > 0) && !m.submerged &&
-    Math.max(Math.abs(m.x - fromX), Math.abs(m.y - fromY)) <= 1);
+  return g.leavingProvokes(fromX, fromY);
 }
 
 /* The colour of each previewed step: red where the route would draw blood

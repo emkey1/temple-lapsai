@@ -1644,11 +1644,25 @@ export class Game {
    * turn and the creatures you slipped past on the first collect after all,
    * which is the 3.5 rule this chapter is named for. Returns false if the
    * opening killed the mover, so the caller can abandon the move. */
+  /* WHO THREATENS A SQUARE: awake, not stunned, not under the water, and
+   * within a king's step. The one definition — the route preview reads it
+   * too, through leavingProvokes, rather than keeping a copy of its own. */
+  threatsAt(x, y) {
+    return ((this.currentFloor && this.currentFloor.monsters) || []).filter((m) =>
+      m.hp > 0 && m.aggro && !(m.stunned > 0) && !m.submerged && dist8(m, { x, y }) <= 1);
+  }
+
+  /* Would leaving (x, y) now cost a blow? The threats there, less any that
+   * already took their opening this round — which the preview's own copy of
+   * the rule had forgotten, painting a step red that would cost nothing. */
+  leavingProvokes(x, y) {
+    return this.threatsAt(x, y).some((m) => m.aooTurn !== this.turn);
+  }
+
   provokeShift(mover) {
     if (this.outOfCombat()) return true;
     const at = this.actorTurn(mover);
-    const here = (this.currentFloor.monsters || []).filter((m) =>
-      m.hp > 0 && m.aggro && !(m.stunned > 0) && !m.submerged && dist8(m, mover) <= 1);
+    const here = this.threatsAt(mover.x, mover.y);
     /* The debts live on the Game, not the actors: they are runtime-only,
      * and refs from a member's save to a monster's (and back) would tie the
      * save file in a circle. Only one member is ever mid-turn. */
