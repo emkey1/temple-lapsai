@@ -21,8 +21,12 @@ export const PRICES = {
   sellShare: 0.4,    /* and buys at two-fifths, which is how shops go on existing */
   identify: 20,      /* the Lector reads one rune */
   unbind: 80,        /* or prises one curse loose — a Draught costs about this */
-  hire: 60,          /* a sword-arm fresh off the road */
-  hirePerLevel: 40,  /* and more for every level of seasoning they arrive with */
+  /* A sword-arm fresh off the road, and more for every level of seasoning.
+   * It was 60 + 40 a level, against a founder's twenty-odd gold: measured,
+   * a company walked the Temple's first three floors alone and reached the
+   * fourth at half strength. */
+  hire: 40,
+  hirePerLevel: 25,
 };
 
 export const PARTY_LIMIT = 4;
@@ -177,9 +181,12 @@ export function takeRoom(game) {
  * world able to raise it. The vicar raises one, for coin, at a price that
  * respects what they were: dearer for the seasoned, and never haggled —
  * you do not barter with a priest over a friend. */
+/* Kept at or just under a fresh hire of the same level from the third level
+ * up — the fallen come back with their gear and their practice, so raising
+ * them should never be the dearer road. */
 export function raiseCost(member) {
   const level = (member && member.level) || 1;
-  return 40 + 30 * level;
+  return 25 + 20 * level;
 }
 
 export function fallenMembers(game) {
