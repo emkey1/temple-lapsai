@@ -136,6 +136,59 @@ for (const file of files) {
   if (src.length && !src.endsWith('\n')) report(file, null, 'no trailing newline');
 }
 
+/* 2c. MODULES THAT IMPORT EACH OTHER must import every name they borrow.
+ *     main.js and the UI modules split from it import one another, and a
+ *     name one of them declares and the other merely MENTIONS — unimported —
+ *     parses, passes every test that does not reach it, and throws in the
+ *     browser the first time it runs (the first draft of the renderer split
+ *     left main.js reading camY, viewH and isoCamY that way). For every pair
+ *     of modules that import each other: a top-level name one declares
+ *     that the other mentions must be imported there or declared there. */
+const stripSrc = (t) => t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ')
+  .replace(/`(?:\\.|[^`\\])*`/g, '""').replace(/'(?:\\.|[^'\\\n])*'/g, '""').replace(/"(?:\\.|[^"\\\n])*"/g, '""');
+function topDecls(code) {
+  const out = new Set();
+  for (const m of code.matchAll(/^(?:export\s+)?(?:async\s+)?(?:function|class)\s+([A-Za-z_$][\w$]*)/gm)) out.add(m[1]);
+  for (const m of code.matchAll(/^(?:export\s+)?(?:const|let|var)\s+([^;]+)/gm)) {
+    let depth = 0, part = '';
+    const parts = [];
+    for (const ch of m[1]) {
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth--;
+      if (ch === ',' && depth === 0) { parts.push(part); part = ''; } else part += ch;
+    }
+    parts.push(part);
+    for (const q of parts) { const id = q.trim().match(/^([A-Za-z_$][\w$]*)/); if (id) out.add(id[1]); }
+  }
+  return out;
+}
+function importedNames(code) {
+  const out = new Set();
+  for (const m of code.matchAll(/import\s*\{([^}]*)\}/g)) for (const q of m[1].split(',')) { const n = q.trim().split(/\s+as\s+/).pop(); if (n) out.add(n); }
+  return out;
+}
+const clientDir = path.join(ROOT, 'public', 'js');
+const clientFiles = files.filter((f) => path.dirname(f) === clientDir);
+const parsed = new Map(clientFiles.map((f) => {
+  const raw = readFileSync(f, 'utf8');
+  const code = stripSrc(raw);
+  const targets = new Set([...raw.matchAll(/from\s*['"](\.[^'"]+)['"]/g)].map((m) => path.resolve(path.dirname(f), m[1])));
+  return [f, { code, body: code.replace(/^import[\s\S]*?;$/gm, ''), decls: topDecls(code), imports: importedNames(code), targets }];
+}));
+for (const [a, A] of parsed) {
+  for (const [b, B] of parsed) {
+    /* Only where the two import EACH OTHER: across a one-way import a local
+     * of the same name as the other module's export is ordinary and fine. */
+    if (a === b || !(A.targets.has(b) && B.targets.has(a))) continue;
+    for (const n of B.decls) {
+      if (A.decls.has(n) || A.imports.has(n)) continue;
+      if (new RegExp('(?<![.\\w$])' + n.replace(/\$/g, '\\$') + '(?![\\w$])(?!\\s*:(?!:))').test(A.body)) {
+        report(a, null, `mentions ${n}, which ${rel(b)} declares, without importing it`);
+      }
+    }
+  }
+}
+
 /* 6. The two conventions the content depends on. Both of these have already
  *    broken the game once. */
 const lore = path.join(ROOT, 'public', 'js', 'lore.js');
