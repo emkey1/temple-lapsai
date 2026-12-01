@@ -19,6 +19,7 @@
 
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
 import { Game, initialStats, PACK_LIMIT } from '../public/js/engine.js';
 import { abilitiesFor, getItemTemplate } from '../public/js/base.js';
 import { T, W, H, isTravelable } from '../public/js/mapgen.js';
@@ -1058,7 +1059,14 @@ async function main() {
   return errors.length ? 1 : 0;
 }
 
+/* Run when invoked, not when imported. The check compared import.meta.url
+ * with a hand-built `file://` + argv[1], which differs whenever the path is
+ * reached through a symlink, holds a space (percent-encoded in one, not the
+ * other) or is a Windows path — and then the script exited 0 having done
+ * nothing at all. Real paths, compared as paths. */
 const isMain = (() => {
-  try { return import.meta.url === `file://${process.argv[1]}`; } catch { return false; }
+  try {
+    return !!process.argv[1] && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch { return false; }
 })();
 if (isMain) process.exit(await main());

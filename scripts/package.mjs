@@ -1,8 +1,12 @@
-/* PACKAGE THE GAME AS A DOWNLOAD. Builds one zip per platform, each holding the
- * game plus a double-clickable launcher, so a player can download, unzip, and
- * run — no build step, no install beyond Node itself.
+/* PACKAGE THE GAME AS A DOWNLOAD. Builds ONE zip holding the game and a
+ * double-clickable launcher for every platform, so a player can download,
+ * unzip, and run — no build step, no install beyond Node itself. (One zip,
+ * not one per OS: the launchers are a few lines each, and one download is
+ * one fewer choice to get wrong.)
  *
- *   node scripts/package.mjs        # writes dist/temple-lapsai-<version>-<os>.zip
+ *   node scripts/package.mjs        # writes dist/temple-lapsai-<version>.zip
+ *
+ * Needs the `zip` command on PATH.
  *
  * The desktop app (Electron) is a separate build; see desktop/ and
  * .github/workflows/release.yml. This is the lightweight path that keeps the
@@ -26,10 +30,11 @@ const APP = `TempleLapsai-${VERSION}`;
 const SHARED = ['server.js', 'package.json', 'README.md', 'PLAYING.md', 'LICENSE'];
 const SHARED_DIRS = ['public', 'lib'];
 
+/* The launcher for each machine, all in the one zip. */
 const PLATFORMS = [
-  { os: 'macos', launcher: 'macos.command', name: 'Start Temple Lapsai.command', executable: true, click: 'double-click' },
-  { os: 'windows', launcher: 'windows.bat', name: 'Start Temple Lapsai.bat', executable: false, click: 'double-click' },
-  { os: 'linux', launcher: 'linux.sh', name: 'start-temple-lapsai.sh', executable: true, click: 'run: ./start-temple-lapsai.sh' },
+  { launcher: 'macos.command', name: 'Start Temple Lapsai.command', executable: true },
+  { launcher: 'windows.bat', name: 'Start Temple Lapsai.bat', executable: false },
+  { launcher: 'linux.sh', name: 'start-temple-lapsai.sh', executable: true },
 ];
 
 const howto = `TEMPLE LAPSAI ${VERSION}
