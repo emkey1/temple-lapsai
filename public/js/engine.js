@@ -1032,7 +1032,22 @@ export class Game {
     return bosses[n % bosses.length];
   }
 
+  /* A PLACE'S OWN CREATURES are always part of it. The band below rides the
+   * depth of the whole descent, which is right for the founding three; but
+   * the Drowned Quarter and the Emberworks sit deep in that descent with
+   * bestiaries written at lower tiers, and the band shut every one of their
+   * own creatures out — the quarter was walked entirely by wraiths and
+   * umber hulks, and Liss's undertaking (brine hounds and drowned things)
+   * could never be finished. A dungeon's `signature` joins its pool beside
+   * the band, on its own card, scaled by the floor like everything else. */
   resolveMonsterPool(d, floorIdx) {
+    const pool = this.bandedMonsterPool(d, floorIdx);
+    const own = (d.signature || []).map((id) => this.monsterTemplate(id)).filter(Boolean)
+      .filter((t) => !pool.some((p) => p.id === t.id) && t.id !== d.bossId);
+    return own.length ? [...pool, ...own].sort((a, b) => a.tier - b.tier) : pool;
+  }
+
+  bandedMonsterPool(d, floorIdx) {
     let templates = (d.monsterWeights || []).map((id) => {
       const t = this.monsterTemplate(id);
       /* A silently dropped id used to cost a dungeon its whole bestiary. */

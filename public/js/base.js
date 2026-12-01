@@ -696,6 +696,8 @@ export const DROWNED = {
   level: [12, 15],
   requires: 'serpent',
   monsterWeights: ['drowned-thing', 'brine-hound', 'silt-wretch', 'giant-leech', 'ghast', 'wraith', 'spectre', 'otyugh', 'umber-hulk'],
+  /* The quarter's own, always in its water — see resolveMonsterPool. */
+  signature: ['drowned-thing', 'brine-hound', 'silt-wretch'],
   bossId: 'tidewright',
 };
 
@@ -716,6 +718,8 @@ export const EMBERWORKS = {
   requires: 'upper',
   minLevel: 6,
   monsterWeights: ['cinder-hound', 'emberling', 'forge-wight', 'slag-golem', 'ash-wraith', 'bellows-fiend', 'fire-elemental'],
+  /* The foundry's own shift, always on the floor — see resolveMonsterPool. */
+  signature: ['cinder-hound', 'emberling', 'forge-wight'],
   bossId: 'assayer',
 };
 
