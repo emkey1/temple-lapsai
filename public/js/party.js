@@ -6,6 +6,10 @@
  * still works.
  */
 
+/* How much the pack holds. Named because the Gear tab shows it, and a limit
+ * the player only discovers by hitting it is not a limit, it is a surprise. */
+export const PACK_LIMIT = 32;
+
 /* THE PARTY.
  *
  * `state.player` stops being a field and becomes the character whose turn it
