@@ -219,7 +219,18 @@ function readBody(req) {
 }
 
 async function staticServe(req, res, pathname) {
-  let rel = decodeURIComponent(pathname);
+  /* A path like /%zz is not percent-encoding at all, and decodeURIComponent
+   * throws on it. That throw used to escape the request entirely — the
+   * handler returned this promise without awaiting it — so the request hung
+   * open with no answer and the process logged an unhandled rejection. */
+  let rel;
+  try {
+    rel = decodeURIComponent(pathname);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad request: that address is not properly encoded.');
+    return;
+  }
   if (rel === '/' || rel === '/index.html') rel = '/index.html';
   const filePath = path.normalize(path.join(PUBLIC_DIR, rel));
   if (!filePath.startsWith(PUBLIC_DIR)) {
@@ -393,7 +404,9 @@ const server = http.createServer(async (req, res) => {
       return sendJSON(res, 404, { error: 'unknown api route' });
     }
 
-    return staticServe(req, res, pathname);
+    /* Awaited, so anything it throws lands in the catch below rather than
+     * leaving the request hanging. */
+    return await staticServe(req, res, pathname);
   } catch (err) {
     const status = err.status || (err.code === 'NO_KEY' ? 503 : 500);
     console.error('[expand-server] error:', err.message);
