@@ -103,8 +103,11 @@ export function readCharacter(store, id) {
 export function planImport(store, payload, now, rand) {
   const data = payload && payload.character ? payload.character : (payload && payload.state ? payload : null);
   if (!data || !data.state || typeof data.state !== 'object') return null;
-  const taken = data.id && readLedger(store).chars.some((c) => c.id === data.id);
-  const id = taken || !data.id ? newCharId(now, rand) : data.id;
+  /* An id is printed into the ledger's buttons, so one that is not shaped
+   * like an id this game mints is replaced rather than trusted. */
+  const fit = typeof data.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(data.id);
+  const taken = fit && readLedger(store).chars.some((c) => c.id === data.id);
+  const id = taken || !fit ? newCharId(now, rand) : data.id;
   return { id, data: { ...data, id } };
 }
 

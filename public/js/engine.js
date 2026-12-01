@@ -27,6 +27,43 @@ export const PACK_LIMIT = 32;
 /* How far a scroll or a wand reaches: Firebolt's seven paces, in sight. */
 export const ITEM_RANGE = 7;
 
+/* A SAVE IS A FILE A STRANGER CAN WRITE, and "level": "<img onerror=…>" is
+ * valid JSON. The UI prints these numbers into its panels as they are, so a
+ * loaded save has every number it carries made a number first. Text (names,
+ * flavour) is escaped where it is shown; numbers are made true here. */
+function toNum(v, dflt = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : dflt;
+}
+const MEMBER_NUMBERS = ['level', 'xp', 'hp', 'maxhp', 'power', 'maxpower', 'wounds', 'skillPoints', 'x', 'y', 'floorIdx'];
+const MEMBER_TABLES = ['stats', 'buffs', 'buffLevels', 'deepest', 'skills', 'cooldowns'];
+const ITEM_NUMBERS = ['value', 'tier', 'count'];
+const EFFECT_NUMBERS = ['toHit', 'acBonus', 'charges', 'regen', 'resist', 'undeadResist', 'luck'];
+function coerceItemNumbers(it) {
+  if (!it || typeof it !== 'object') return;
+  for (const k of ITEM_NUMBERS) if (k in it) it[k] = toNum(it[k]);
+  const fx = it.effects;
+  if (!fx || typeof fx !== 'object') return;
+  for (const k of EFFECT_NUMBERS) if (k in fx) fx[k] = toNum(fx[k]);
+  if (fx.damage && typeof fx.damage === 'object') {
+    for (const k of ['dice', 'sides', 'bonus']) fx.damage[k] = toNum(fx.damage[k], k === 'bonus' ? 0 : 1);
+  }
+  if (fx.statBonus && typeof fx.statBonus === 'object') {
+    for (const k of Object.keys(fx.statBonus)) fx.statBonus[k] = toNum(fx.statBonus[k]);
+  }
+}
+export function coerceMemberNumbers(m) {
+  if (!m || typeof m !== 'object') return;
+  for (const k of MEMBER_NUMBERS) if (k in m) m[k] = toNum(m[k], k === 'level' ? 1 : 0);
+  for (const t of MEMBER_TABLES) {
+    const tab = m[t];
+    if (!tab || typeof tab !== 'object') continue;
+    for (const k of Object.keys(tab)) tab[k] = toNum(tab[k]);
+  }
+  for (const it of Array.isArray(m.inventory) ? m.inventory : []) coerceItemNumbers(it);
+  for (const it of Object.values(m.equipment || {})) coerceItemNumbers(it);
+}
+
 /* A pile of gold is coin and goes to the purse the moment it is touched; every
  * other treasure is a thing you carry and sell. A coin with no template id at
  * all is the shape the oldest tests and saves hand in. */
@@ -4936,6 +4973,12 @@ export class Game {
       this.state.genVersion = GEN_VERSION;
       if (had) this.log('The depths have been re-cut since you were last down. What you mapped is no longer true.');
     }
+    for (const k of ['totalKills', 'created']) this.state[k] = toNum(this.state[k]);
+    if (this.state.party) {
+      this.state.party.gold = toNum(this.state.party.gold);
+      this.state.party.active = Math.max(0, Math.floor(toNum(this.state.party.active)));
+    }
+    for (const m of ((this.state.party && this.state.party.members) || [])) coerceMemberNumbers(m);
     const p = this.state.player;
     if (p) {
       if (p.hp <= 0) p.hp = 1;   /* a save caught mid-death resumed at zero */

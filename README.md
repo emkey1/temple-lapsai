@@ -442,7 +442,7 @@ your API key.
 ```
 server.js           HTTP server, static serving, LLM proxy
 desktop/main.js     Electron shell: the server and the game in one window
-lib/expansion.js    Prompt building and validation of everything the oracle returns
+lib/expansion.js    Re-exports public/js/expansion.js for the server
 lib/oracle.js       Which model answers the Library, and how to reach it
 lib/dialogue.js     The in-character system prompt for the speaking cast
 scripts/simulate.mjs  The headless robot delver (npm run simulate)
@@ -453,6 +453,9 @@ public/index.html   Single-page shell
 public/style.css    Layout & theming
 public/js/
   contract.js       THE CONTENT CONTRACT — one vocabulary shared by client and server
+  expansion.js      Prompt building, and validation of everything the oracle returns (both sides use it)
+  registry.js       What a save or the Library adds to the game, checked before it is believed
+  html.js           esc() — the one door untrusted text goes through on its way to the page
   providers.js      THE PROVIDER LIST — the oracle menu and the server read the same file
   describe.js       Turns an item's effects into the line of rules text under its name
   base.js           Rules/data: classes, abilities, themes, monsters, items, the areas
