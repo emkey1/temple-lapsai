@@ -195,3 +195,19 @@ test('a save from before colours were owned gets them assigned once', () => {
   assert.ok(tints.every((t) => Number.isInteger(t)), 'a member came back colourless: ' + tints);
   assert.equal(new Set(tints).size, tints.length, 'the retrofit doubled up a colour');
 });
+
+test('a thief in the company finds coin whoever holds the reins', () => {
+  /* goldMul read the active member, so the Thief's 1.5x only applied while
+   * the thief led — a thief walking behind a fighter found nothing extra. */
+  const g = newGame('coin-eye', 'fighter');
+  g.loadFloor(0);
+  const fighterOnly = g.goldMul();
+  const t = makePlayer('Pick', 'thief', initialStats('thief'));
+  const p = g.state.player;
+  t.dungeonId = p.dungeonId; t.floorIdx = p.floorIdx; t.x = p.x; t.y = p.y; t.gold = 0;
+  g.state.party.members.push(t);
+  assert.equal(g.state.player, p, 'the fighter no longer leads');
+  assert.ok(g.goldMul() > fighterOnly, 'the thief’s eye did not count while the fighter led');
+  t.hp = 0;
+  assert.equal(g.goldMul(), fighterOnly, 'a fallen thief is still finding coin');
+});

@@ -1022,7 +1022,7 @@ export class Game {
     this.outfitMember(this.state.player, 1);
     this.state.player.maxpower = this.computeMaxPower(this.state.player);
     this.state.player.power = this.state.player.maxpower;
-    this.state.player.maxhp = this.maxHp();
+    this.state.player.maxhp = this.maxHp(this.state.player);
     this.state.player.hp = this.state.player.maxhp;
     this.enterDungeon('temple');
     return this.state.player;
@@ -1030,15 +1030,26 @@ export class Game {
 
   /* The Thief's 1.5x was declared on the class and read by nothing. It is the
    * half of that class's identity that survives into a game with a town. */
-  goldMul() {
-    const p = this.state.player;
+  goldMulOf(who) {
+    const p = who || this.state.player;
     const c = (p && CLASSES[p.cls]) || CLASSES.fighter;
     const bg = p && backgroundById(p.background);
     return (c.goldMul || 1) + ((bg && bg.perks.goldMul) || 0);
   }
 
-  maxHp() {
-    const p = this.state.player;
+  /* THE COMPANY'S EYE FOR COIN. It read whoever held the reins, so a thief
+   * walking behind a fighter found nothing extra — the class's whole economic
+   * identity, switched off by the marching order. The purse is the
+   * company's, and so is its sharpest eye: the best multiplier among the
+   * living, the same rule Lore and Haggle already keep. */
+  goldMul() {
+    const living = this.livingMembers();
+    if (!living.length) return this.goldMulOf(this.state.player);
+    return Math.max(...living.map((m) => this.goldMulOf(m)));
+  }
+
+  maxHp(who) {
+    const p = who || this.state.player;
     const c = CLASSES[p.cls] || CLASSES.fighter;
     return p.maxhp || (c.hpBase + Math.max(1, c.hpDie + abilityMod(p.stats.con)));
   }
@@ -3623,8 +3634,8 @@ export class Game {
     return this.allAbilities(who).filter((a) => a.kind === 'passive');
   }
 
-  hasPassive(id) {
-    return this.passives().some((a) => a.id === id);
+  hasPassive(id, who) {
+    return this.passives(who).some((a) => a.id === id);
   }
 
   /* ---- helpers ---- */
