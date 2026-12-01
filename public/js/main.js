@@ -4938,7 +4938,22 @@ async function boot() {
     setIsoZoom(isoZoom * (e.deltaY < 0 ? 1.1 : 0.9));
   }, { passive: false });
   document.addEventListener('keydown', onKey);
-  const anim = setInterval(() => { if (game && !document.hidden) renderGame(game); }, 200);
+  /* THE BREATHING PAUSES WHEN NOBODY IS THERE. The idle stances animate at
+   * five frames a second, and each frame is a full redraw of the scene —
+   * measured at about 4% of a core in a browser left open on a quiet floor.
+   * After fifteen seconds with no key, click, wheel or touch, the frames
+   * stop (the scene stays drawn, still) until the next input. */
+  let lastInput = performance.now();
+  const woke = () => { lastInput = performance.now(); };
+  for (const ev of ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart']) {
+    window.addEventListener(ev, woke, { passive: true, capture: true });
+  }
+  const IDLE_MS = 15000;
+  const anim = setInterval(() => {
+    if (!game || document.hidden) return;
+    if (performance.now() - lastInput > IDLE_MS) return;
+    renderGame(game);
+  }, 200);
   document.addEventListener('keydown', (e) => { if (e.key === 'F5' || (e.key === 's' && (e.metaKey || e.ctrlKey))) saveGame(); });
 
   setBootNote();
