@@ -201,7 +201,8 @@ A few rules worth knowing before you go down:
 - **Water** is crossable, but wading costs the turn twice over and the splashing wakes anything
   within six tiles.
 - **Floors remember you.** What you killed stays dead, what you took stays taken, doors you opened
-  stay open, and the map you drew stays drawn — across stairs, saves and reloads.
+  stay open, what you wounded stays wounded, and the map you drew stays drawn — across stairs, saves
+  and reloads.
 - **Wounds close and power returns** while nothing awake is near you, slowly. Retreating out of
   a fight is a tactic, not a longer death. `R` sits you down until you are whole.
 - **Every character walks a different dungeon.** Floors are seeded from the character, not from
@@ -392,8 +393,12 @@ monsters route around walls, aggro lapses, and floor state survives a save round
 checks the written world: that no dialogue topic is unreachable behind an earlier keyword, and that
 no NPC recites a story beat the player is about to read.
 
-`npm run lint` is a dependency-free check — every file parses, every relative import resolves, no
-debug debris, and the two conventions the content depends on.
+`npm run lint` is a dependency-free check — every file parses, every relative import resolves and
+every name imported from one is a name it exports, no debug debris, and the two conventions the
+content depends on.
+
+CI runs lint and the suite on Node 18, 22 and 24, and a short robot-delver sweep (six games and two
+road crossings) that fails if any run throws.
 
 `npm run simulate` is a **headless robot delver**: it plays whole games without a browser and prints
 two reports — **BALANCE** (outcomes, depth, level, gold, kills, party) and **BUGS** (any exception,
@@ -681,8 +686,9 @@ it**: an unread +3 blade priced at four times its base would spill the enchantme
 tag, and an unread curse would give itself away by being cheap.
 
 **The Muster** hires companions — up to a company of four, each arriving at your own level with
-their class weapon in hand, priced for the seasoning (60 gold + 40 per level). Experience is split
-among the living, the classic way, and the fallen earn nothing until camp puts them back on their
+their class weapon in hand, priced for the seasoning (60 gold + 40 per level). Every living member
+earns the whole of each award — dividing it by the size of the company left a company of four two
+levels below the ground it stood on — and the fallen earn nothing until camp puts them back on their
 feet.
 
 **The Lector** reads a rune for 20 gold, so identification no longer depends on a lucky scroll
