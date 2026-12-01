@@ -817,9 +817,19 @@ async function playRun(seed, clsId, opts = {}) {
   } else if (opts.at) {
     const d = g.dungeonById(opts.at);
     if (!d) throw new Error('no such dungeon: ' + opts.at);
-    g.state.player.bossesSlain = { temple: true, upper: true, serpent: true };
-    const need = d.minLevel || (Array.isArray(d.level) ? d.level[0] : 0) || 1;
-    g.state.player.level = Math.max(g.state.player.level || 1, need);
+    /* Every founding gate open — except the area's own, or entering the
+     * Temple with its god already slain counts as a win on the first trip
+     * back to town. */
+    const slain = { temple: true, upper: true, serpent: true };
+    delete slain[d.id];
+    g.state.player.bossesSlain = slain;
+    const need = opts.level || d.minLevel || (Array.isArray(d.level) ? d.level[0] : 0) || 1;
+    /* Levelled the way play levels — hit points, power and learning with each
+     * step. Setting the number alone left a "level twelve" leader on level-one
+     * hit points, which skewed every area this flag measured. */
+    while ((g.state.player.level || 1) < need) g.levelUp(g.state.player);
+    g.state.player.hp = g.state.player.maxhp;
+    g.state.player.power = g.state.player.maxpower;
     /* Enough to muster a full party at the level the place was cut for. */
     if (!opts.gold) g.earnGold(400 + need * 150);
     /* Kit out first, the way a run would: the point is to test the area, not to
@@ -827,6 +837,12 @@ async function playRun(seed, clsId, opts = {}) {
     g.enterTown('temple', 'the-whetstone');
     townRoutine(g, opts.comp);
     g.enterDungeon(d.id);
+    /* --floor N: start on that floor of the area rather than its first, so
+     * one floor's difficulty can be measured at a chosen level. */
+    if (opts.floor > 1 && opts.floor <= (d.floors || 1)) {
+      g.markCompany((m) => { if (!m.deepest) m.deepest = {}; m.deepest[d.id] = opts.floor - 1; });
+      g.loadFloor(opts.floor - 1, 'up');
+    }
   }
   const report = { seed, cls: clsId, comp: opts.compName || 'balanced', outcome: 'cap', deepest: 0, level: 1, gold: 0, kills: 0, turns: 0, party: 1, error: null, actions: {} };
   try {
@@ -839,6 +855,7 @@ async function playRun(seed, clsId, opts = {}) {
       report.level = Math.max(report.level, p.level);
       report.deepest = Math.max(report.deepest, (p.floorIdx || 0));
       report.party = g.state.party.members.length;
+      report.slain = Object.keys(p.bossesSlain || {}).filter((k) => p.bossesSlain[k]);
       if (g.inTown()) {
     townRoutine(g, opts.comp);
         townTrips++;
@@ -919,6 +936,8 @@ function parseArgs(argv) {
     else if (a === '--cls') o.cls = argv[++i];
     else if (a === '--gold') o.gold = Math.max(0, parseInt(argv[++i], 10) || 0);
     else if (a === '--at') o.at = argv[++i];
+    else if (a === '--floor') o.floor = Math.max(1, parseInt(argv[++i], 10) || 1);
+    else if (a === '--level') o.level = Math.max(1, parseInt(argv[++i], 10) || 1);
     else if (a === '--party') o.party = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
     else if (a === '--advisor') o.advisor = argv[++i];
     else if (a === '--model') o.model = argv[++i];
@@ -990,7 +1009,7 @@ async function main() {
     const cls = o.cls || CLASSES[i % CLASSES.length];
     const comps = (solo || (o.party && o.party.length === 0)) ? [] : ((o.party && o.party.length) ? o.party : COMPOSITIONS[i % COMPOSITIONS.length]);
     const compName = (solo || comps.length === 0) ? 'solo' : compLabel(comps);
-    const r = await playRun(seed, cls, { cap: o.cap, gold: o.gold, at: o.at, comp: comps, compName, advisor, registry, driver: o.driver, llmTurns: o.llmTurns, llmBossOnly: !!o.llmBossOnly });
+    const r = await playRun(seed, cls, { cap: o.cap, gold: o.gold, at: o.at, floor: o.floor, level: o.level, comp: comps, compName, advisor, registry, driver: o.driver, llmTurns: o.llmTurns, llmBossOnly: !!o.llmBossOnly });
     runs.push(r);
     if (o.verbose) {
       console.log(`  ${r.outcome.padEnd(6)} ${seed.padEnd(14)} ${r.cls.padEnd(8)} ${r.comp.padEnd(24)} depth ${(r.deepest + 1)}  lvl ${String(r.level).padStart(2)}  ${String(r.gold).padStart(5)}g  ${String(r.kills).padStart(3)} kills  ${r.turns} turns  ${r.towns || 0} town` + (advisor ? '  advisor: ' + [...new Set(r.stances || [])].join(',') : '') + (r.llmMoves && r.llmMoves.length ? '  llm:' + r.llmMoves.join(',') : ''));
@@ -1013,6 +1032,17 @@ async function main() {
   console.log('gold      mean ' + Math.round(mean(runs.map((r) => r.gold))) + '   kills mean ' + Math.round(mean(runs.map((r) => r.kills))));
   console.log('survived  ' + pct(won.length, runs.length) + ' won · ' + pct(died.length, runs.length) + ' died · ' + pct(runs.filter((r) => r.outcome === 'error').length, runs.length) + ' errored');
   console.log('party     mean ' + mean(runs.map((r) => r.party)).toFixed(1) + ' of 4');
+  /* A run only counts as WON when every founding sanctum is quiet, so a
+   * company that cleared the Temple and died in the Upper Reaches read as a
+   * plain death — and one still walking when the turns ran out, as nothing.
+   * Each boss the runs actually put down, counted on its own. (With --at,
+   * the gates the harness opened for the company are not counted.) */
+  const own = (r) => (r.slain || []).filter((id) => !o.at || id === o.at || !['temple', 'upper', 'serpent'].includes(id));
+  const bosses = {};
+  for (const r of runs) for (const id of own(r)) bosses[id] = (bosses[id] || 0) + 1;
+  console.log('bosses    ' + (Object.keys(bosses).length
+    ? Object.entries(bosses).map(([k, v]) => k + ' ' + pct(v, runs.length)).join(' · ')
+    : 'none slain'));
 
   /* PARTY SHAPES, SIDE BY SIDE — which line of four actually survives. Only
    * when more than one shape was run, so a pinned --party stays a single line. */

@@ -383,28 +383,36 @@ function parseDmg(s) {
   return { dice: m ? +m[1] : 1, sides: m ? +m[2] : 4, bonus: m && m[3] ? +m[3] : 0 };
 }
 
+/* EXPERIENCE ON THE SHALLOW CARDS (tier five and under) is a quarter above
+ * where it was. The curve is fitted to the whole descent, and the Temple —
+ * built almost entirely from these cards — paid out a hundred-odd short of
+ * it: a company that cleared everything above arrived on the third floor at
+ * level two and the fourth at level three, one level under what each floor
+ * was cut for, and the fourth floor killed nine companies in ten that
+ * reached it. Raising these cards rather than the curve moves the Temple
+ * alone: the bosses are still met at five, ten and fourteen. */
 export const MONSTERS = [
-  M('rat', 'Sewer Rat', 'r', 0, 3, 10, 0, '1d2', 5, 1, 4, [], 'A bristling grey thing with eyes like wet beads.'),
-  M('giant-rat', 'Giant Rat', 'R', 1, 6, 10, 0, '1d3', 12, 2, 8, [], 'A rat the size of a hound, all teeth and whiskers.'),
-  M('giant-spider', 'Giant Spider', 'S', 1, 6, 12, 1, '1d4', 15, 3, 9, ['poison'], 'Web-slick legs and a bite that burns at the veins.', 2),
-  M('goblin', 'Goblin', 'g', 2, 8, 11, 1, '1d6', 25, 5, 15, ['intelligent'], 'A knuckle-dragging knave with a stolen blade.'),
-  M('kobold', 'Kobold', 'k', 2, 5, 11, 0, '1d4', 20, 4, 12, ['intelligent'], 'A yelping whelp of the dark, jabbing at your shins.'),
-  M('giant-ant', 'Giant Ant', 'A', 2, 10, 12, 1, '1d4', 18, 2, 6, ['pack'], 'Carries off the remains of things bigger than you.'),
-  M('centipede', 'Giant Centipede', 'c', 2, 7, 13, 1, '1d3', 16, 2, 8, ['poison'], 'A horrid bracelet of legs that spits venom.', 2),
-  M('skeleton', 'Skeleton', 's', 3, 10, 10, 2, '1d6', 40, 5, 12, ['undead'], 'Old bones that remember marching orders.'),
-  M('orc', 'Orc', 'o', 3, 13, 9, 2, '1d8', 45, 8, 20, ['intelligent'], 'A green brute with a notched cleaver and a grudge.'),
-  M('hobgoblin', 'Hobgoblin', 'H', 4, 16, 8, 2, '1d8', 55, 10, 25, ['intelligent'], 'Bigger, uglier, and nastier than its little kin.'),
-  M('ghoul', 'Ghoul', 'G', 4, 14, 9, 2, '1d6', 60, 6, 18, ['undead', 'pack'], 'Ravenous yeti-pale grave-things that eat warm flesh.'),
-  M('giant-snake', 'Giant Snake', 'S', 4, 18, 8, 2, '1d6', 65, 8, 20, ['poison', 'aquatic'], 'A coil of muscle and bad intention.', 2),
-  M('zombie', 'Zombie', 'z', 4, 20, 9, 1, '1d8', 55, 5, 15, ['undead'], 'A slow shambling ruin of a person, still hungry.'),
+  M('rat', 'Sewer Rat', 'r', 0, 3, 10, 0, '1d2', 6, 1, 4, [], 'A bristling grey thing with eyes like wet beads.'),
+  M('giant-rat', 'Giant Rat', 'R', 1, 6, 10, 0, '1d3', 15, 2, 8, [], 'A rat the size of a hound, all teeth and whiskers.'),
+  M('giant-spider', 'Giant Spider', 'S', 1, 6, 12, 1, '1d4', 19, 3, 9, ['poison'], 'Web-slick legs and a bite that burns at the veins.', 2),
+  M('goblin', 'Goblin', 'g', 2, 8, 11, 1, '1d6', 31, 5, 15, ['intelligent'], 'A knuckle-dragging knave with a stolen blade.'),
+  M('kobold', 'Kobold', 'k', 2, 5, 11, 0, '1d4', 25, 4, 12, ['intelligent'], 'A yelping whelp of the dark, jabbing at your shins.'),
+  M('giant-ant', 'Giant Ant', 'A', 2, 10, 12, 1, '1d4', 22, 2, 6, ['pack'], 'Carries off the remains of things bigger than you.'),
+  M('centipede', 'Giant Centipede', 'c', 2, 7, 13, 1, '1d3', 20, 2, 8, ['poison'], 'A horrid bracelet of legs that spits venom.', 2),
+  M('skeleton', 'Skeleton', 's', 3, 10, 10, 2, '1d6', 50, 5, 12, ['undead'], 'Old bones that remember marching orders.'),
+  M('orc', 'Orc', 'o', 3, 13, 9, 2, '1d8', 56, 8, 20, ['intelligent'], 'A green brute with a notched cleaver and a grudge.'),
+  M('hobgoblin', 'Hobgoblin', 'H', 4, 16, 8, 2, '1d8', 69, 10, 25, ['intelligent'], 'Bigger, uglier, and nastier than its little kin.'),
+  M('ghoul', 'Ghoul', 'G', 4, 14, 9, 2, '1d6', 75, 6, 18, ['undead', 'pack'], 'Ravenous yeti-pale grave-things that eat warm flesh.'),
+  M('giant-snake', 'Giant Snake', 'S', 4, 18, 8, 2, '1d6', 81, 8, 20, ['poison', 'aquatic'], 'A coil of muscle and bad intention.', 2),
+  M('zombie', 'Zombie', 'z', 4, 20, 9, 1, '1d8', 69, 5, 15, ['undead'], 'A slow shambling ruin of a person, still hungry.'),
   /* The Temple's own elite, at the tier the band can actually reach on its
    * last floor. At six they were content no player ever met. */
-  M('ghast', 'Ghast', 'Q', 5, 24, 7, 3, '1d8', 90, 10, 24, ['undead', 'poison', 'pack'], 'A ghoul grown old and powerful, stinking of the grave.'),
-  M('wererat', 'Wererat', 'W', 5, 22, 7, 3, '1d6', 85, 15, 35, ['intelligent'], 'Man-shaped, whiskered, and half-bald with age and greed.', 2),
-  M('giant-leech', 'Giant Leech', 'L', 5, 18, 8, 2, '1d6', 80, 8, 20, ['aquatic'], 'Drains you drink by drink; do not let it hold you.'),
-  M('living-statue', 'Living Statue', 'h', 5, 32, 4, 3, '2d6', 130, 15, 40, [], 'The temple guards that never stood guard — until now.'),
-  M('gargoyle', 'Gargoyle', 'v', 5, 30, 4, 3, '1d8', 125, 15, 35, [], 'A stone demon fixed to chew on intruders.'),
-  M('mummy', 'Mummy', 'M', 5, 28, 5, 3, '1d8', 135, 20, 45, ['undead', 'cursed'], 'Linen and rage. Its touch leaves a failing of the flesh.'),
+  M('ghast', 'Ghast', 'Q', 5, 24, 7, 3, '1d8', 112, 10, 24, ['undead', 'poison', 'pack'], 'A ghoul grown old and powerful, stinking of the grave.'),
+  M('wererat', 'Wererat', 'W', 5, 22, 7, 3, '1d6', 106, 15, 35, ['intelligent'], 'Man-shaped, whiskered, and half-bald with age and greed.', 2),
+  M('giant-leech', 'Giant Leech', 'L', 5, 18, 8, 2, '1d6', 100, 8, 20, ['aquatic'], 'Drains you drink by drink; do not let it hold you.'),
+  M('living-statue', 'Living Statue', 'h', 5, 32, 4, 3, '2d6', 162, 15, 40, [], 'The temple guards that never stood guard — until now.'),
+  M('gargoyle', 'Gargoyle', 'v', 5, 30, 4, 3, '1d8', 156, 15, 35, [], 'A stone demon fixed to chew on intruders.'),
+  M('mummy', 'Mummy', 'M', 5, 28, 5, 3, '1d8', 169, 20, 45, ['undead', 'cursed'], 'Linen and rage. Its touch leaves a failing of the flesh.'),
   M('wraith', 'Wraith', 'w', 7, 32, 4, 4, '1d8', 160, 20, 45, ['undead'], 'A cold wind that remembers being a person.'),
   M('spectre', 'Spectre', 'P', 7, 34, 4, 4, '2d6', 180, 24, 50, ['undead'], 'Ectoplasm with a grudge against the living.'),
   M('ogre', 'Ogre', 'O', 7, 42, 7, 4, '2d6', 175, 30, 60, [], 'A mountain of bad decisions with a club to match.'),

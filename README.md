@@ -407,7 +407,9 @@ deduped with the seeds that hit it). Flags: `--runs N`, `--seed S`, `--cls C`, `
 Emberworks, the Drowned Quarter, the endless stair, `road` for the town-to-town road) at the level it
 was cut for, `--party a,b,c` to pin the companions' classes, `--solo` for a company of one, and
 `--registry data/expansions.json` to fold a Library expansion file in so `--at` can enter a written
-dungeon.
+dungeon. `--floor N` starts on that floor of the `--at` area and `--level L` sets the company's level, so one
+floor can be measured at a chosen strength. The report counts every boss the runs put down, not only
+the full clears.
 
 Runs **cycle party shapes** rather than always hiring one of each — a balanced four, a cleric behind
 two mages, three mages, three fighters, and so on — and the report prints a **PARTY SHAPES** table so
@@ -686,7 +688,7 @@ it**: an unread +3 blade priced at four times its base would spill the enchantme
 tag, and an unread curse would give itself away by being cheap.
 
 **The Muster** hires companions — up to a company of four, each arriving at your own level with
-their class weapon in hand, priced for the seasoning (60 gold + 40 per level). Every living member
+their class weapon in hand, priced for the seasoning (40 gold + 25 per level). Every living member
 earns the whole of each award — dividing it by the size of the company left a company of four two
 levels below the ground it stood on — and the fallen earn nothing until camp puts them back on their
 feet.
@@ -838,6 +840,18 @@ player finished the first floor of the game still at level one. The curve now ma
 level two arrives partway through floor one, and each boss is met at the level it was measured
 against — the Demon at 5, the Umber Hulk at 9, the Great Wyrm at 14. The coefficient is fitted to
 what the floors hold and refitted whenever they change: it has been 150, 70 and 100.
+
+The Temple was the exception, and the fix was the cards rather than the curve. Built almost entirely
+from tier-five-and-under monsters, it paid out a hundred-odd experience short of the curve: a company
+that cleared everything above arrived on its third floor at level two and its fourth at level three,
+one level under what each was cut for, and measured over 72 robot runs the fourth floor killed nine
+companies in ten that reached it. A level-four company dropped on that floor died in one run in twelve.
+Those cards pay a quarter more now, which brings the arrivals to three and four and leaves every boss
+where it was (lowering the coefficient instead would have pushed the Great Wyrm past its band). And a
+founder's twenty-odd gold meant walking the first three floors alone, so the Muster's price came down
+from 60 + 40 a level to 40 + 25, with raising the fallen kept at or under a fresh hire. Together: the
+fourth floor kills four companies in ten that reach it, and the Demon falls in 29% of whole runs
+against 4%.
 
 ### Reading the map
 
