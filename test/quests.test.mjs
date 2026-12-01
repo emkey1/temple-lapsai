@@ -707,3 +707,40 @@ test('closing an undertaking cools the order behind its rival', () => {
   assert.ok(g.standing('drowned-sisters') > 0, 'the Sisters were not credited');
   assert.ok(g.standing('drain-toll') < 3, 'the toll did not cool for work done against it');
 });
+
+test('every slaying an undertaking asks for names something that can be met', () => {
+  /* Liss asks for brine hounds and drowned things, and the depth band shut
+   * both out of the Drowned Quarter's own pool — an undertaking that could
+   * be taken and never finished. Read off the pools the floors are built
+   * from (and the bosses), so this stays cheap. */
+  const g = newGame('q-meetable', 'fighter');
+  g.state.player.bossesSlain = { temple: true, upper: true, serpent: true };
+  const meetable = new Set();
+  for (const d of g.availableDungeons ? g.availableDungeons() : []) {
+    const floors = d.endless ? 25 : d.floors;
+    for (let f = 0; f < floors; f++) for (const t of g.resolveMonsterPool(d, f)) meetable.add(t.id);
+    if (d.bossId) meetable.add(d.bossId);
+    if (d.endless) for (let f = 0; f < 25; f++) { const b = g.endlessBossFor(d, f); if (b) meetable.add(b); }
+  }
+  assert.ok(meetable.size > 20, 'the rig could not see the dungeons: ' + meetable.size);
+  const leaves = (o) => (o.kind === 'all' ? o.of : [o]);
+  for (const q of QUESTS) {
+    for (const leaf of leaves(q.objective)) {
+      const named = leaf.kind === 'slay' ? [leaf.monster] : leaf.kind === 'slayAny' ? leaf.monsters : [];
+      if (!named.length) continue;
+      assert.ok(named.some((m) => meetable.has(m)), `${q.id} asks for ${named.join('/')}, and none of them is ever met`);
+    }
+  }
+});
+
+test('the Drowned Quarter and the Emberworks field their own creatures', () => {
+  const g = newGame('q-signature', 'fighter');
+  g.state.player.bossesSlain = { temple: true, upper: true, serpent: true };
+  for (const id of ['drowned', 'emberworks']) {
+    const d = g.dungeonById(id);
+    for (let f = 0; f < d.floors; f++) {
+      const pool = new Set(g.resolveMonsterPool(d, f).map((t) => t.id));
+      for (const own of d.signature) assert.ok(pool.has(own), `${id} floor ${f + 1} has no ${own}`);
+    }
+  }
+});
