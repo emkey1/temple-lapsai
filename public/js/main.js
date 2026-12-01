@@ -36,11 +36,15 @@ import { itemDescription, abilityHealNote, abilityPowerNote, abilityDamageNote }
 import {
   LEGACY_SLOT, SLOT_PREFIX, newCharId, summarise, rememberCharacter, readCharacter,
   forgetCharacter, markFallen, pickLast, playable, adoptLegacySave, planImport,
-  readAccounts, recordAccount,
+  readAccounts, recordAccount, openStore, storeKeys,
 } from './roster.js';
 
 /* ---------------- constants ---------------- */
 const REGISTRY_KEY = 'lapsai-registry';
+/* Every save, setting and record goes through this one store: the browser's
+ * own when it will give one, a memory one when site data is blocked (reading
+ * STORE itself throws there, and used to leave a blank page). */
+const STORE = openStore(() => window.localStorage);
 /* The game has been renamed before and may be again. Rather than naming the
  * old keys — which would keep a retired name alive in the source — adopt any
  * save or registry left behind under a previous one, then clear it away. */
@@ -48,23 +52,23 @@ function migrateLegacyStorage() {
   try {
     for (const suffix of ['-save', '-registry']) {
       const current = suffix === '-save' ? LEGACY_SLOT : REGISTRY_KEY;
-      for (const key of Object.keys(localStorage)) {
+      for (const key of storeKeys(STORE)) {
         if (key === current || key.startsWith(SLOT_PREFIX) || !key.endsWith(suffix)) continue;
-        const carried = localStorage.getItem(key);
-        if (carried !== null && localStorage.getItem(current) === null) {
-          localStorage.setItem(current, carried);
+        const carried = STORE.getItem(key);
+        if (carried !== null && STORE.getItem(current) === null) {
+          STORE.setItem(current, carried);
         }
-        localStorage.removeItem(key);
+        STORE.removeItem(key);
       }
     }
     /* And the single slot the game kept before it kept several becomes the
      * first name in the ledger rather than the thing the next adventurer
      * writes over. Resolve the dungeon's real name here, where the content is
      * in reach — the ledger itself only stores strings. */
-    const old = JSON.parse(localStorage.getItem(LEGACY_SLOT) || 'null');
+    const old = JSON.parse(STORE.getItem(LEGACY_SLOT) || 'null');
     const was = old && old.state && old.state.player;
     const d = was && getDungeon(was.dungeonId);
-    adoptLegacySave(localStorage, newCharId(Date.now(), Math.random()),
+    adoptLegacySave(STORE, newCharId(Date.now(), Math.random()),
       was ? summarise(was, d && d.name) : null, Date.now());
   } catch (e) { /* private mode, quota, an indifferent browser */ }
 }
@@ -245,13 +249,13 @@ let registry = {
 /* mergeRegistry lives in registry.js, beside the checks it applies. */
 function loadRegistry() {
   try {
-    const raw = localStorage.getItem(REGISTRY_KEY);
+    const raw = STORE.getItem(REGISTRY_KEY);
     if (raw) registry = sanitizeRegistry(JSON.parse(raw));
   } catch (e) { /* ignore */ }
   return registry;
 }
 function persistRegistry() {
-  try { localStorage.setItem(REGISTRY_KEY, JSON.stringify(registry)); } catch (e) { /* ignore */ }
+  try { STORE.setItem(REGISTRY_KEY, JSON.stringify(registry)); } catch (e) { /* ignore */ }
 }
 
 function makeGame() {
@@ -450,7 +454,7 @@ function buildVictory(run) {
 function showVictoryCard(run) {
   /* The account is closed: lay it in the Hall so the run outlives the save it
    * was played in. */
-  recordAccount(localStorage, {
+  recordAccount(STORE, {
     name: run.name, cls: run.cls, level: run.level, gold: run.gold,
     kills: run.kills, cleared: run.cleared, deepest: run.deepest,
     party: run.party, won: true, when: Date.now(),
@@ -463,7 +467,7 @@ function showDeath(msg) {
   /* Recorded on the ledger rather than in the save, which is deliberately not
    * written on the killing blow. Rising again clears it, and so does opening
    * the record from the ledger — at the same price. */
-  markFallen(localStorage, charId, true);
+  markFallen(STORE, charId, true);
   overlayHideAll();
   els.deathMsg.textContent = msg || 'You were laid low in the dark.';
   overlayShow(els.death);
@@ -1878,9 +1882,9 @@ function renderClassic(g, sa) {
  * wants to see it tomorrow as well. Ticked one at a time so a Mage can
  * compare two spells' reach at once without reading numbers. */
 let rangeRings = new Set();
-try { rangeRings = new Set(JSON.parse(localStorage.getItem('lapsai-rings') || '[]')); } catch { /* private mode */ }
+try { rangeRings = new Set(JSON.parse(STORE.getItem('lapsai-rings') || '[]')); } catch { /* private mode */ }
 function saveRings() {
-  try { localStorage.setItem('lapsai-rings', JSON.stringify([...rangeRings])); } catch { /* private mode */ }
+  try { STORE.setItem('lapsai-rings', JSON.stringify([...rangeRings])); } catch { /* private mode */ }
 }
 
 /* A stable colour per working, so a ring you learned to recognise keeps its
@@ -1895,7 +1899,7 @@ function ringColour(id) {
 }
 
 let viewMode = 'iso';
-try { viewMode = localStorage.getItem('lapsai-view') || 'iso'; } catch { /* private mode */ }
+try { viewMode = STORE.getItem('lapsai-view') || 'iso'; } catch { /* private mode */ }
 let isoCamX = 0, isoCamY = 0;
 
 /* The unexplored is UNKNOWN, not void: pure black beside carved stone
@@ -1929,14 +1933,14 @@ let isoZoom = 1;
  * smaller picture. Which is the zoom a fight wants: bodies large enough
  * to read a stance at, and the same crispness the wide view has. */
 const ZOOM_MIN = 0.4, ZOOM_MAX = 3;
-try { isoZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(localStorage.getItem('lapsai-zoom')) || 1)); } catch { /* private mode */ }
+try { isoZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(STORE.getItem('lapsai-zoom')) || 1)); } catch { /* private mode */ }
 
 /* Whether walls stand at their carved height ('up') or kneel to stubs
  * everywhere ('down') — ToEE's wall button, asked for by name in the
  * playtest. Occlusion still cuts the near walls in 'up'; 'down' is the
  * pure battle map. */
 let wallMode = 'up';
-try { wallMode = localStorage.getItem('lapsai-walls') === 'down' ? 'down' : 'up'; } catch { /* private mode */ }
+try { wallMode = STORE.getItem('lapsai-walls') === 'down' ? 'down' : 'up'; } catch { /* private mode */ }
 
 /* Straight back to a repaint per notch, because that is what was smooth.
  * Two attempts to "improve" this made it worse: coalescing to an
@@ -1951,7 +1955,7 @@ function setIsoZoom(z) {
   if (game) renderGame(game);
   clearTimeout(zoomSave);
   zoomSave = setTimeout(() => {
-    try { localStorage.setItem('lapsai-zoom', String(isoZoom)); } catch { /* private mode */ }
+    try { STORE.setItem('lapsai-zoom', String(isoZoom)); } catch { /* private mode */ }
   }, 200);
 }
 const ISO_UNIT = 46;   /* what "one tile tall" means for a body in the scene */
@@ -3766,7 +3770,7 @@ function canvasFocus() { els.canvas.focus(); }
  * with no way back but a key they did not know. */
 function setView(mode) {
   viewMode = mode === 'classic' ? 'classic' : 'iso';
-  try { localStorage.setItem('lapsai-view', viewMode); } catch { /* private mode */ }
+  try { STORE.setItem('lapsai-view', viewMode); } catch { /* private mode */ }
   lastTiles = '';
   if (els.btnView) {
     els.btnView.textContent = viewMode === 'iso' ? 'ISO' : 'TOP';
@@ -3870,7 +3874,7 @@ function onKey(e) {
   }
   if (k === 't' && viewMode === 'iso' && !cardUp) {
     wallMode = wallMode === 'down' ? 'up' : 'down';
-    try { localStorage.setItem('lapsai-walls', wallMode); } catch { /* private mode */ }
+    try { STORE.setItem('lapsai-walls', wallMode); } catch { /* private mode */ }
     if (game) {
       game.log(wallMode === 'down' ? 'The walls kneel: every stone cut to a stub.' : 'The walls stand at their height again.');
       lastTiles = '';
@@ -4044,20 +4048,36 @@ function saveGame() {
    * it here is what let a reload resume alive at zero hit points. */
   if (game.dying) return;
   if (!charId) charId = newCharId(Date.now(), Math.random());
+  let ok = false;
   try {
     const p = game.state.player;
     const d = game.dungeonById(p.dungeonId);
     const data = { v: 2, id: charId, saved: Date.now(), state: game.save(), registry };
-    rememberCharacter(localStorage, charId, data, summarise(p, d && d.name), data.saved);
-  } catch (e) { /* ignore */ }
+    ok = !!rememberCharacter(STORE, charId, data, summarise(p, d && d.name), data.saved);
+  } catch (e) { ok = false; }
+  /* A save that did not land is said out loud, once per run of failures — not
+   * on every keystroke, and not never, which is what it used to be. */
+  if (STORE.persistent === false && !ephemeralNoted) {
+    ephemeralNoted = true;
+    logLine('This browser is keeping nothing: site storage is blocked, so this adventurer lives only as long as the tab. EXPORT from SAVES keeps a copy.', 'combat');
+  }
+  if (!ok && !saveFailNoted) {
+    saveFailNoted = true;
+    logLine('The save did not fit — this browser\'s storage for the game is full. Erase an old adventurer from the ledger, or EXPORT this one from SAVES.', 'combat');
+  } else if (ok) {
+    saveFailNoted = false;
+  }
+  return ok;
 }
+let saveFailNoted = false;
+let ephemeralNoted = false;
 
 function hasSave() {
-  return playable(localStorage).length > 0;
+  return playable(STORE).length > 0;
 }
 
 function doContinue() {
-  const id = pickLast(localStorage);
+  const id = pickLast(STORE);
   if (!id) { beginCreate(); return; }
   openCharacter(id);
 }
@@ -4066,8 +4086,8 @@ function doContinue() {
  * the death card does it — half their gold — because the save was written
  * before the killing blow, so simply loading one would be a free rise. */
 function openCharacter(id) {
-  const entry = playable(localStorage).find((c) => c.id === id);
-  const data = readCharacter(localStorage, id);
+  const entry = playable(STORE).find((c) => c.id === id);
+  const data = readCharacter(STORE, id);
   if (!data || !data.state) {
     logLine('That record is gone from the ledger.', 'combat');
     setBootNote();
@@ -4082,7 +4102,7 @@ function openCharacter(id) {
     overlayHideAll();
     startGame(g);
     if (entry && entry.fallen) {
-      markFallen(localStorage, id, false);
+      markFallen(STORE, id, false);
       g.returnToCamp(true);
     } else {
       /* Resuming, not arriving: a reload used to put you back on the stairs,
@@ -4099,7 +4119,7 @@ function openCharacter(id) {
 
 function doResurrect() {
   overlayHideAll();
-  markFallen(localStorage, charId, false);
+  markFallen(STORE, charId, false);
   game.returnToCamp(true);
   saveGame();
 }
@@ -4126,7 +4146,7 @@ function whenSaved(ms) {
 
 function renderLedger() {
   if (els.ledgerNote) els.ledgerNote.textContent = '';
-  const chars = playable(localStorage);
+  const chars = playable(STORE);
   const rows = chars.length ? chars.map((c) => {
     const cls = (CLASSES[c.cls] || {}).name || c.cls;
     const here = c.where ? esc(c.where) + ' · floor ' + num(c.floor, 1) : 'not yet gone down';
@@ -4141,7 +4161,7 @@ function renderLedger() {
   }).join('') : '<div class="tiny">Nobody has gone down yet.</div>';
   /* THE CLOSED ACCOUNTS. Runs that are over — the chronicle settled, or a
    * company written off — so a good death is remembered past the save. */
-  const accounts = readAccounts(localStorage);
+  const accounts = readAccounts(STORE);
   const closed = accounts.length
     ? '<h3 class="pane">CLOSED ACCOUNTS</h3>' + accounts.map((a) => {
       const cls = (CLASSES[a.cls] || {}).name || a.cls;
@@ -4189,9 +4209,9 @@ function fileSlug(name) {
 }
 
 function exportCharacter(id) {
-  const data = readCharacter(localStorage, id);
+  const data = readCharacter(STORE, id);
   if (!data) { setLedgerNote('That record is gone from the ledger.'); return; }
-  const entry = playable(localStorage).find((c) => c.id === id);
+  const entry = playable(STORE).find((c) => c.id === id);
   const name = (entry && entry.name) || 'adventurer';
   const payload = { app: 'temple-lapsai', format: 1, exportedAt: Date.now(), character: data };
   try {
@@ -4222,7 +4242,7 @@ async function importCharacterFile(file) {
   }
   /* The rule for a file that carries an id already in the ledger — give it a
    * fresh one — lives in the roster, where it can be tested without a browser. */
-  const planned = planImport(localStorage, payload, Date.now(), Math.random());
+  const planned = planImport(STORE, payload, Date.now(), Math.random());
   if (!planned) { setLedgerNote('That file is not a Temple Lapsai save.'); return; }
   const { id, data } = planned;
   let summary = { name: 'Imported adventurer', cls: 'fighter', level: 1, gold: 0, floor: 1, where: '' };
@@ -4233,9 +4253,11 @@ async function importCharacterFile(file) {
     const d = g.dungeonById(p.dungeonId);
     summary = summarise(p, d && d.name) || summary;
   } catch { /* keep the placeholder; the record is still stored and can be opened */ }
-  try {
-    rememberCharacter(localStorage, id, data, { ...summary, id }, data.saved || Date.now());
-  } catch {
+  /* rememberCharacter answers rather than throws: a refusal used to fall
+   * straight through to "Imported …" with nothing stored at all. */
+  let stored = null;
+  try { stored = rememberCharacter(STORE, id, data, { ...summary, id }, data.saved || Date.now()); } catch { stored = null; }
+  if (!stored) {
     setLedgerNote('The browser refused to store the import — storage may be full.');
     return;
   }
@@ -4261,14 +4283,14 @@ function ledgerClick(e) {
     forget.textContent = 'ERASE FOR GOOD?';
     return;
   }
-  const entry = playable(localStorage).find((c) => c.id === id);
+  const entry = playable(STORE).find((c) => c.id === id);
   if (entry) {
-    recordAccount(localStorage, {
+    recordAccount(STORE, {
       name: entry.name, cls: entry.cls, level: entry.level, gold: entry.gold,
       deepest: entry.floor, won: false, writtenOff: true, when: Date.now(),
     });
   }
-  forgetCharacter(localStorage, id);
+  forgetCharacter(STORE, id);
   if (charId === id) charId = null;
   renderLedger();
   setBootNote();
@@ -4829,8 +4851,8 @@ async function doExpand(action) {
 
 /* ---------------- boot & init ---------------- */
 function setBootNote() {
-  const chars = playable(localStorage);
-  const last = chars.find((c) => c.id === pickLast(localStorage));
+  const chars = playable(STORE);
+  const last = chars.find((c) => c.id === pickLast(STORE));
   els.saveNote.textContent = !chars.length
     ? 'No archive yet. Forge a new soul.'
     : (last ? 'Last down: ' + last.name + ', ' + ((CLASSES[last.cls] || {}).name || last.cls) +

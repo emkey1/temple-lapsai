@@ -34,6 +34,49 @@ export function newCharId(now, rand) {
   return 'c' + t.toString(36) + '-' + r.toString(36);
 }
 
+/* WHERE THINGS ARE KEPT. A browser with site data blocked does not merely
+ * refuse to store: reading the localStorage property itself throws, and every
+ * unguarded touch of it took the page down before the title card appeared.
+ * openStore() asks once, and hands back the real store when it works and a
+ * memory one when it does not — so the game still plays, and `persistent`
+ * says whether anything will outlive the tab. */
+export function memoryStore() {
+  const m = new Map();
+  return {
+    persistent: false,
+    getItem: (k) => (m.has(k) ? m.get(k) : null),
+    setItem: (k, v) => { m.set(String(k), String(v)); },
+    removeItem: (k) => { m.delete(k); },
+    key: (i) => [...m.keys()][i] ?? null,
+    get length() { return m.size; },
+  };
+}
+
+export function openStore(get) {
+  try {
+    const s = get();
+    if (!s) return memoryStore();
+    /* Only READ to probe: a store that is merely full still holds every save
+     * already in it, and a failed write is answered where it happens. */
+    s.getItem('__lapsai-probe__');
+    return s;
+  } catch {
+    return memoryStore();
+  }
+}
+
+/* Every key the store holds, whichever kind of store it is. */
+export function storeKeys(store) {
+  const out = [];
+  try {
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k !== null && k !== undefined) out.push(k);
+    }
+  } catch { /* an indifferent browser */ }
+  return out;
+}
+
 function readJSON(store, key) {
   try {
     const raw = store.getItem(key);
@@ -82,7 +125,12 @@ export function summarise(player, dungeonName) {
  * dying is recorded by markFallen, not by saving. */
 export function rememberCharacter(store, id, save, summary, savedAt) {
   if (!id) return null;
-  writeJSON(store, slotKey(id), save);
+  /* A record that did not fit was not saved, and the ledger must not say it
+   * was. It used to be written regardless — the big record refused by a full
+   * quota, the small index accepted — so the ledger read "saved just now"
+   * over a record that was hours stale. Now a refused write changes nothing
+   * and says so: null back, so the game can tell the player. */
+  if (!writeJSON(store, slotKey(id), save)) return null;
   const ledger = readLedger(store);
   const was = ledger.chars.find((c) => c.id === id);
   const entry = { ...(was || {}), ...summary, id, savedAt: savedAt || 0 };
@@ -166,7 +214,9 @@ export function adoptLegacySave(store, id, summary, now) {
     : old.state.player;
   if (!who) return null;
   const entry = summary || summarise(who);
-  rememberCharacter(store, id, old, entry, (old.saved) || now || 0);
+  /* The old slot is the only copy until the new one is written: clear it
+   * only once the copy is safely in the ledger. */
+  if (!rememberCharacter(store, id, old, entry, (old.saved) || now || 0)) return null;
   try { store.removeItem(LEGACY_SLOT); } catch { /* leave it, it is harmless */ }
   return id;
 }
