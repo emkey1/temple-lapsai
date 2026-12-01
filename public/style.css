@@ -81,6 +81,10 @@ body {
  * filtering and a bitmap at true device resolution (see fitCanvas), not
  * nearest-neighbour chunk. */
 #game { display: block; width: 100%; height: 100%; image-rendering: auto; }
+/* The canvas takes focus now (so the keyboard returns to the game after a
+ * button), and shows it only to the keyboard, never on a click. */
+#game:focus { outline: none; }
+#game:focus-visible { outline: 1px solid var(--amb-dim); outline-offset: -2px; }
 
 /* THE INITIATIVE BAR: who goes when, floating over the top of the scene.
  * Party chips wear their member's tint; everything hostile wears red; the
