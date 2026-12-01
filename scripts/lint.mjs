@@ -12,7 +12,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const SKIP = new Set(['node_modules', '.git', '.claude']);
+/* Build output, downloaded upstream art and the player's own data are not
+ * source, and a stale bundle in dist/ should not fail the lint. */
+const SKIP = new Set(['node_modules', '.git', '.claude', 'dist', 'dist-desktop', '.art-cache', 'data']);
 
 function jsFiles(dir = ROOT, out = []) {
   for (const name of readdirSync(dir)) {
@@ -25,6 +27,34 @@ function jsFiles(dir = ROOT, out = []) {
 }
 
 const problems = [];
+
+/* What a module exports, by reading it: declarations, export lists (renames
+ * counted by their outward name), and `export * from` followed through. Good
+ * enough for this codebase, which never builds an export name at runtime. */
+const exportCache = new Map();
+function exportsOf(file, seen = new Set()) {
+  if (exportCache.has(file)) return exportCache.get(file);
+  if (seen.has(file)) return new Set();
+  seen.add(file);
+  const names = new Set();
+  let src = '';
+  try { src = readFileSync(file, 'utf8'); } catch { return names; }
+  src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  for (const m of src.matchAll(/\bexport\s+(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+  for (const m of src.matchAll(/\bexport\s+default\b/g)) names.add('default');
+  for (const m of src.matchAll(/\bexport\s*\{([^}]*)\}/g)) {
+    for (const part of m[1].split(',')) {
+      const bits = part.trim().split(/\s+as\s+/);
+      const name = (bits[1] || bits[0] || '').trim();
+      if (name) names.add(name);
+    }
+  }
+  for (const m of src.matchAll(/\bexport\s*\*\s*from\s*(['"])(\.[^'"]+)\1/g)) {
+    for (const n of exportsOf(path.resolve(path.dirname(file), m[2]), seen)) names.add(n);
+  }
+  exportCache.set(file, names);
+  return names;
+}
 const rel = (f) => path.relative(ROOT, f);
 
 function report(file, line, msg) {
@@ -45,13 +75,32 @@ for (const file of files) {
     continue;
   }
 
-  // 2. Relative imports have to point at a file that exists. A typo here fails
-  //    silently in the browser and takes the whole module graph with it.
-  for (const m of src.matchAll(/from\s+'(\.[^']+)'/g)) {
-    const target = path.resolve(path.dirname(file), m[1]);
+  // 2. Relative imports have to point at a file that exists — in either
+  //    quote, and in a dynamic import() too. A typo here fails silently in the
+  //    browser and takes the whole module graph with it.
+  for (const m of src.matchAll(/(?:\bfrom\s+|\bimport\s*\(\s*)(['"])(\.[^'"]+)\1/g)) {
+    const target = path.resolve(path.dirname(file), m[2]);
     if (!existsSync(target)) {
       const line = src.slice(0, m.index).split('\n').length;
-      report(file, line, `imports '${m[1]}', which does not exist`);
+      report(file, line, `imports '${m[2]}', which does not exist`);
+    }
+  }
+
+  // 2b. And every NAME imported from one has to be a name it exports. A
+  //     misspelled named import is a SyntaxError for the whole module graph
+  //     in the browser — and main.js, which nothing headless imports, would
+  //     pass every test with one.
+  for (const m of src.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*(['"])(\.[^'"]+)\2/g)) {
+    const target = path.resolve(path.dirname(file), m[3]);
+    if (!existsSync(target)) continue;
+    const exported = exportsOf(target);
+    for (const part of m[1].split(',')) {
+      const name = part.trim().split(/\s+as\s+/)[0].trim();
+      if (!name) continue;
+      if (!exported.has(name)) {
+        const line = src.slice(0, m.index).split('\n').length;
+        report(file, line, `imports { ${name} } from '${m[3]}', which does not export it`);
+      }
     }
   }
 
@@ -83,7 +132,9 @@ if (existsSync(lore)) {
 }
 
 const contract = path.join(ROOT, 'public', 'js', 'contract.js');
-const server = path.join(ROOT, 'lib', 'expansion.js');
+/* The validators live in public/js/expansion.js (lib/expansion.js only
+ * re-exports them for the server), so that is the file to hold to it. */
+const server = path.join(ROOT, 'public', 'js', 'expansion.js');
 if (existsSync(contract) && existsSync(server)) {
   const s = readFileSync(server, 'utf8');
   // The validator must take its vocabulary from the contract, not redefine it.

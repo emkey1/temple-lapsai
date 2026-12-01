@@ -11,9 +11,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The README promises Node >= 18. Prove it on the oldest supported
-        # release and on current, since there is nothing to install.
-        node: ['18', '20', '22']
+        # The README promises Node >= 18: prove it on the oldest promised
+        # release, and on the two current LTS lines (18 and 20 are past end
+        # of life; 24 is the active LTS). There is nothing to install.
+        node: ['18', '22', '24']
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -21,3 +22,16 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: npm run lint
       - run: npm test
+
+  # The robot delver, briefly: a handful of whole games walked headless. It
+  # exits non-zero if any run throws, which is the class of bug the unit
+  # tests cannot see — something that only breaks four floors into a game.
+  bot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: node scripts/simulate.mjs --runs 6 --cap 1500
+      - run: node scripts/simulate.mjs --runs 2 --at road
