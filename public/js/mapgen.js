@@ -89,7 +89,11 @@ function carveCorridor(grid, rng, ax, ay, bx, by) {
     while (y !== by) { y += Math.sign(by - y); dig(x, y); dig(x + 1, y); }
   } else {
     while (y !== by) { y += Math.sign(by - y); dig(x, y); dig(x + 1, y); }
-    while (x !== bx) { x += Math.sign(bx - x); dig(x, y); dig(x + 1, y); }
+    /* The horizontal leg's twin is to the SOUTH, as in the branch above. It
+     * dug (x + 1, y) — the next tile along the same row — so half of all
+     * corridor legs were one tile wide, the single-file queue this was
+     * written to end. */
+    while (x !== bx) { x += Math.sign(bx - x); dig(x, y); dig(x, y + 1); }
   }
 }
 
@@ -349,7 +353,7 @@ function cy(r) { return r.y + Math.floor(r.h / 2); }
 /* Bumped whenever the generator changes shape or its rng draws move. Floor
  * memories record "monster 4 is dead" by index, so they are only meaningful
  * against the generator that produced them. */
-export const GEN_VERSION = 6;   /* corridors carved two wide */
+export const GEN_VERSION = 7;   /* corridors carved two wide — every leg of them */
 
 const CACHE = 3;   /* a hidden cache is CACHE x CACHE */
 
