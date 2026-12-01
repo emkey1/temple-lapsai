@@ -371,7 +371,7 @@ function cy(r) { return r.y + Math.floor(r.h / 2); }
 /* Bumped whenever the generator changes shape or its rng draws move. Floor
  * memories record "monster 4 is dead" by index, so they are only meaningful
  * against the generator that produced them. */
-export const GEN_VERSION = 8;   /* one body to a tile */
+export const GEN_VERSION = 9;   /* enchanted names drawn from the floor's own stream */
 
 const CACHE = 3;   /* a hidden cache is CACHE x CACHE */
 

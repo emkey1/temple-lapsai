@@ -332,3 +332,24 @@ test('leaving a floor by the region road files its map under that floor, not the
   assert.ok(two && two.seen && two.seen.every((r) => !r.includes('0')), 'floor three’s map was not kept under floor three');
   assert.ok(!zero || !zero.seen || zero.seen.some((r) => r.includes('0')), 'floor three’s map was written over floor one');
 });
+
+test('a floor built twice from one seed names its enchanted things the same', () => {
+  /* The suffix on an enchanted weapon came from Math.random, so the same
+   * blade on the same floor was "of the Whetstone" one visit and "Biting"
+   * the next — 11 of 30 differed. */
+  const names = (seed) => {
+    const out = [];
+    for (const id of ['temple', 'upper', 'serpent']) {
+      for (let f = 0; f < 4; f++) {
+        const g = newGame(seed, 'fighter');
+        g.state.player.dungeonId = id;
+        g.loadFloor(f);
+        for (const it of g.currentFloor.items) if (it.i && it.i.trueName) out.push(id + f + ':' + it.idx + ':' + it.i.trueName);
+      }
+    }
+    return out;
+  };
+  const a = names('same-names');
+  assert.ok(a.length > 5, 'the rig found too few enchanted things to judge: ' + a.length);
+  assert.deepEqual(names('same-names'), a);
+});

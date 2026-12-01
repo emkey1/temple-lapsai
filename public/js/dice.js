@@ -49,13 +49,19 @@ export function dist8(a, b) {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
 
+function nameHash(str) {
+  let h = 2166136261;
+  for (const ch of String(str)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
 /* Enchantment, hidden until read.
  *
  * The true name goes into `trueName` and `item.name` stays the plain one, so
  * an unread find is "Broadsword", not "+2 Broadsword" — the name is a claim,
  * and a claim you have not verified is exactly what a curse hides behind.
  * Identification (revealItem in the engine) swaps the true name in. */
-export function applyMagic(item, level) {
+export function applyMagic(item, level, rng) {
   item.magicLevel = level;
   item.color = 'brightblue';
   const e = item.effects || (item.effects = {});
@@ -64,7 +70,13 @@ export function applyMagic(item, level) {
     e.toHit = (e.toHit || 0) + level;
     e.damage = { ...e.damage, bonus: (e.damage.bonus || 0) + level };
     const suffixes = ['of the Whetstone', 'of Lapsai', 'Biting', 'Singing', 'of the Far Reach'];
-    trueName = `+${level} ${item.name} ${suffixes[Math.floor(Math.random() * suffixes.length)]}`.trim();
+    /* From the floor's own seeded stream: a floor regenerates from its seed,
+     * and the same blade must come back under the same name. Math.random
+     * named it afresh every time the floor was built — 11 of 30 enchanted
+     * weapons were called something else on the second generation. With no
+     * stream to hand, the name picks from itself. */
+    const pick = rng ? rng.int(0, suffixes.length - 1) : nameHash(item.name + level) % suffixes.length;
+    trueName = `+${level} ${item.name} ${suffixes[pick]}`.trim();
   } else {
     e.acBonus = (e.acBonus || 0) + level;
     trueName = `+${level} ${item.name}`;
