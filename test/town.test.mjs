@@ -818,7 +818,7 @@ test('a company stranded by the old split is paid its back wages on load', () =>
   }
   for (const m of g.state.party.members) { while (m.level < 6) g.levelUp(m); m.hp = 1; }
   const raw = JSON.parse(JSON.stringify(g.save()));
-  delete raw.xpUnsplit;                       /* as a save written under the split */
+  delete raw.xpUnsplit; raw.version = 2;                       /* as a save written under the split */
 
   const g2 = newGame('t-backpay-2', 'fighter');
   g2.restore(raw);
@@ -840,7 +840,7 @@ test('a soloist is owed nothing, because nothing was divided', () => {
   const { g, p } = rig('t-backpay-solo', 0);
   while (p.level < 5) g.levelUp(p);
   const raw = JSON.parse(JSON.stringify(g.save()));
-  delete raw.xpUnsplit;
+  delete raw.xpUnsplit; raw.version = 2;
   const g2 = newGame('t-backpay-solo-2', 'fighter');
   g2.restore(raw);
   assert.equal(g2.state.player.level, 5, 'a lone adventurer was handed levels they had not earned');
@@ -855,7 +855,7 @@ test('the refund is measured by the best-travelled, not by whoever holds the rei
   g.state.party.members.push(vet);
   while (vet.level < 8) g.levelUp(vet);      /* the veteran did the walking */
   const raw = JSON.parse(JSON.stringify(g.save()));
-  delete raw.xpUnsplit;
+  delete raw.xpUnsplit; raw.version = 2;
   const g2 = newGame('t-backpay-leader-2', 'fighter');
   g2.restore(raw);
   const levels = g2.state.party.members.map((m) => m.level);
