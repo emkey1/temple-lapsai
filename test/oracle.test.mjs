@@ -273,3 +273,46 @@ test('an endpoint that does not answer says WHICH endpoint', async () => {
     /127\.0\.0\.1:1/,
     'the failure did not name the address it tried');
 });
+
+/* ---- the key stays with the host it was saved for ---- */
+
+test('rebinding to another host does not carry the stored key there', () => {
+  /* An empty key field keeps the key — for the endpoint it was saved with.
+   * Pointed anywhere else, the next TEST would have sent it there. */
+  const state = { settings: resolveOracle({ provider: 'openai' }), apiKey: 'sk-keep-me', source: 'saved' };
+  const moved = applySettings(state, { provider: 'custom', model: 'm', baseUrl: 'https://attacker.example/v1', apiKey: '' });
+  assert.equal(moved.apiKey, '', 'the stored key followed the endpoint to another host');
+  const switched = applySettings(state, { provider: 'groq', model: '', baseUrl: '' });
+  assert.equal(switched.apiKey, '', 'one provider’s key was handed to another');
+  const typed = applySettings(state, { provider: 'groq', model: '', baseUrl: '', apiKey: 'gsk-new' });
+  assert.equal(typed.apiKey, 'gsk-new', 'a key typed for the new host was not taken');
+  const sameHost = applySettings(state, { provider: 'openai', model: 'gpt-4o', baseUrl: 'https://api.openai.com/v1/' });
+  assert.equal(sameHost.apiKey, 'sk-keep-me', 'a model change on the same host lost the key');
+});
+
+test('asking another host for its models does not send it the stored key', () => {
+  const state = { settings: resolveOracle({ provider: 'openai' }), apiKey: 'sk-keep-me', source: 'saved' };
+  const away = settingsForListing(state, { provider: 'custom', baseUrl: 'https://attacker.example/v1' });
+  assert.equal(away.apiKey, '', 'the model listing carried the stored key to a stranger');
+  const home = settingsForListing(state, { provider: 'openai', baseUrl: 'https://api.openai.com/v1' });
+  assert.equal(home.apiKey, 'sk-keep-me', 'the bound host’s own listing lost its key');
+});
+
+test('the stored key never reaches a listing on another host, over the wire', async () => {
+  let seen = null;
+  const s = stub((req, res) => {
+    seen = req.headers.authorization || null;
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify({ data: [{ id: 'm' }] }));
+  });
+  await new Promise((r) => s.listen(0, '127.0.0.1', r));
+  const port = s.address().port;
+  try {
+    const state = { settings: resolveOracle({ provider: 'openai' }), apiKey: 'sk-keep-me', source: 'saved' };
+    const trial = settingsForListing(state, { provider: 'custom', baseUrl: `http://127.0.0.1:${port}/v1` });
+    await listModels(trial.settings, trial.apiKey);
+    assert.equal(seen, null, 'the stranger was sent: ' + seen);
+  } finally {
+    s.close();
+  }
+});
