@@ -708,7 +708,7 @@ export class Game {
       if (a.powerRegen) powerRegen += a.powerRegen;
       if (a.focusPower) focusPower += a.focusPower;
     }
-    let maxp = c.powerBase + this.equipmentPower();
+    let maxp = c.powerBase + this.equipmentPower(p);
     if (c.powerPerInt) maxp += abilityMod(eff.int);
     if (c.powerPerChr) maxp += abilityMod(eff.cha);
     if (p.level > 1) maxp += (p.level - 1) * 2;
@@ -822,9 +822,11 @@ export class Game {
     return this.derived(who).maxpower;
   }
 
-  equipmentPower() {
+  /* Whose gear, always named: it read whoever held the reins, so a
+   * companion's maximum was summed from the leader's rings and staff. */
+  equipmentPower(who) {
     let v = 0;
-    const eq = (this.state.player.equipment || {});
+    const eq = ((who || this.state.player).equipment || {});
     /* Number(), because this sums a field the Library also writes: anything
      * non-numeric here concatenates instead of adding and max power comes back
      * as NaN, which is a character sheet full of blanks. */
@@ -899,7 +901,7 @@ export class Game {
     assignTints(this.state);
     this.applyBackground(this.state.player, backgroundId);
     this.outfitMember(this.state.player, 1);
-    this.state.player.maxpower = this.computeMaxPower();
+    this.state.player.maxpower = this.computeMaxPower(this.state.player);
     this.state.player.power = this.state.player.maxpower;
     this.state.player.maxhp = this.maxHp();
     this.state.player.hp = this.state.player.maxhp;
@@ -4670,7 +4672,7 @@ export class Game {
     this.unbindItem(item, p);   /* worn is not carried: it leaves the belt */
     if (cur) { p.inventory.push(cur); this.log('You swap the ' + cur.name + ' for the ' + item.name + '.'); }
     else { this.log('You ready the ' + item.name + '.'); }
-    p.maxpower = this.computeMaxPower();
+    p.maxpower = this.computeMaxPower(p);
     p.power = Math.min(p.maxpower, p.power);
   }
 
@@ -4682,7 +4684,7 @@ export class Game {
     if (p.inventory.length >= PACK_LIMIT) { this.log('Your pack is full.'); return; }
     p.inventory.push(cur);
     p.equipment[slot] = null;
-    p.maxpower = this.computeMaxPower();
+    p.maxpower = this.computeMaxPower(p);
     p.power = Math.min(p.maxpower, p.power);
     this.log('You set down the ' + cur.name + '.');
   }
@@ -5061,7 +5063,7 @@ export class Game {
        * regeneration clamps to. A save carrying a stale stored one therefore
        * filled past its own brim and showed 26/20. One of them has to be the
        * answer, and it is the derived one. */
-      p.maxpower = this.computeMaxPower();
+      p.maxpower = this.computeMaxPower(p);
       if (!(p.power <= p.maxpower)) p.power = p.maxpower;
       /* Belts used to hold object references, which a JSON round-trip turns
        * into copies that match nothing. Rewrite them as uids. */

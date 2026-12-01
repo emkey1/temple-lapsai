@@ -346,3 +346,27 @@ test('a companion can be dressed from their own pack', () => {
   assert.equal(b.equipment.body, null);
   assert.ok(b.inventory.includes(mail));
 });
+
+test('a companion’s maximum power is summed from their own gear, whoever holds the reins', () => {
+  /* equipmentPower read the ACTIVE member's equipment, so dressing a mage from
+   * her sheet while the fighter led reset her maximum to the fighter's — 17
+   * became 6 — and derived(mage) answered differently by who was leading. */
+  const { g, p } = rig('tk-power');
+  clearing(g);
+  const mage = recruit(g, 'Ash', 'mage');
+  g.outfitMember(mage, 1);
+  mage.maxpower = g.computeMaxPower(mage);
+  mage.power = mage.maxpower;
+  const own = mage.maxpower;
+  const rod = { name: 'Rod of Depth', kind: 'ring', slot: 'ring', uid: 'pw-1', tier: 2, effects: { power: 3 }, identified: true };
+  mage.inventory.push(rod);
+  g.equip(rod, mage);
+  assert.equal(mage.maxpower, own + 3, 'the mage’s ring did not count, or the leader’s gear did');
+  const asLed = g.derived(mage).maxpower;
+  g.state.party.active = g.state.party.members.indexOf(mage);
+  assert.equal(g.derived(mage).maxpower, asLed, 'her maximum changed with who holds the reins');
+  g.state.party.active = 0;
+  assert.equal(g.derived(p).maxpower, g.computeMaxPower(p), 'the leader’s maximum moved');
+  g.unequip('ring', mage);
+  assert.equal(mage.maxpower, own, 'taking the ring off did not give back her own maximum');
+});
