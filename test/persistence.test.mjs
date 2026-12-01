@@ -241,3 +241,37 @@ test('a chart of ground already walked is not spent', () => {
   g.useItem(scroll);
   assert.ok(g.state.player.inventory.includes(scroll), 'the scroll was spent charting a known floor');
 });
+
+/* ---- a re-cut generator keeps what the company put down ---- */
+
+test('a generator change forgets the floors but keeps what was dropped on them', async () => {
+  /* The memo is indexes and tiles, void once the generator changes shape —
+   * but a dropped item exists nowhere else, and was wiped with the rest. */
+  const { GEN_VERSION } = await import('../public/js/mapgen.js');
+  const g = newGame('recut', 'fighter');
+  g.loadFloor(0);
+  const p = g.state.player;
+  const blade = deepItem(getItemTemplate('broadsword'));
+  p.inventory.push(blade);
+  g.drop(blade);
+  /* And one whose spot will be stone after the re-cut. */
+  const ring = deepItem(getItemTemplate('ring-protection'));
+  const memo = g.floorMemo(p.dungeonId, 0, true);
+  memo.dropped.push({ i: ring, x: 0, y: 0 });
+  memo.killed.push(0);
+  const raw = JSON.parse(JSON.stringify(g.save()));
+  raw.genVersion = GEN_VERSION - 1;
+
+  const g2 = newGame('recut-2', 'fighter');
+  g2.restore(raw);
+  const kept = g2.state.floors[p.dungeonId + ':0'];
+  assert.ok(kept, 'the floor’s drops were wiped with its memo');
+  assert.deepEqual(kept.killed, [], 'a kill index survived a re-cut — it names a different monster now');
+  g2.loadFloor(0);
+  const f = g2.currentFloor;
+  const here = (id) => f.items.find((it) => it.i && it.i.id === id);
+  assert.ok(here('broadsword'), 'the dropped blade is gone');
+  const r = here('ring-protection');
+  assert.ok(r, 'the ring dropped in what is now stone is gone');
+  assert.ok(isTravelable(f.tiles[r.y][r.x]), 'the ring was left inside a wall');
+});
