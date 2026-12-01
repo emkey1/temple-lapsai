@@ -413,8 +413,11 @@ export class Game {
   }
 
   floorMemo(dungeonId, floorIdx, create = false) {
+    return this.memoByKey(this.floorKey(dungeonId, floorIdx), create);
+  }
+
+  memoByKey(key, create = false) {
     if (!this.state.floors) this.state.floors = {};
-    const key = this.floorKey(dungeonId, floorIdx);
     if (!this.state.floors[key] && create) {
       this.state.floors[key] = { killed: [], taken: [], doors: [], dropped: [], seen: null, charted: null };
     }
@@ -460,9 +463,16 @@ export class Game {
     const p = this.state.player;
     if (!p || !p.dungeonId || !this.currentFloor || !this.seen) return;
     /* The town has no memory to keep — and its all-seen map must never be
-     * written over a dungeon floor's memo on the way down. */
-    if (this.currentFloor.mouths) return;
-    const memo = this.currentMemo();
+     * written over a dungeon floor's memo on the way down. A road carries an
+     * EMPTY mouths list, which is truthy, so this used to skip every road as
+     * well: nothing about a crossing was ever remembered past a reload. */
+    if (this.currentFloor.mouths && !this.currentFloor.road) return;
+    /* Written to the memo of the floor being LEFT, which the floor carries.
+     * Keyed off the leader's position instead, it went wherever the leader
+     * had already been pointed: enterDungeon sets the new dungeon before it
+     * loads, so taking the region road off a dungeon floor wrote that floor's
+     * map over the destination's. */
+    const memo = this.currentFloor.memoKey ? this.memoByKey(this.currentFloor.memoKey, true) : this.currentMemo();
     if (!memo) return;
     memo.seen = this.seen.map((row) => row.map((v) => (v ? '1' : '0')).join(''));
     /* Kept apart from `seen` rather than folded into it as a third value:
@@ -473,6 +483,22 @@ export class Game {
     if (this.charted) {
       memo.charted = this.charted.map((row) => row.map((v) => (v ? '1' : '0')).join(''));
     }
+    /* WHERE THE LIVING STAND, AND HOW HURT THEY ARE. The memo kept only who
+     * was dead, so a reload stood every survivor back where it was cut,
+     * whole: a monster left at one hit point came back at full. Kept for
+     * every living thing the generator placed (by its index), as
+     * [x, y, hp]. */
+    const mon = {};
+    for (const m of this.currentFloor.monsters || []) {
+      if (!m || !(m.hp > 0) || !Number.isInteger(m.idx)) continue;
+      mon[m.idx] = [m.x, m.y, m.hp];
+    }
+    memo.mon = mon;
+    /* And the road's once-a-crossing places: the fire ring, the shrine, the
+     * toll. They lived on the floor object alone, so a reload mid-crossing
+     * lit the fire ring for a second full night. */
+    const f = this.currentFloor;
+    if (f.road) memo.flags = { camped: !!f.camped, shrined: !!f.shrined, tollPaid: !!f.tollPaid };
   }
 
   applyFloorMemo(floor, memo) {
@@ -480,6 +506,25 @@ export class Game {
     if (memo.killed.length) {
       const dead = new Set(memo.killed);
       floor.monsters = floor.monsters.filter((m) => !dead.has(m.idx));
+    }
+    if (memo.mon && typeof memo.mon === 'object') {
+      const taken = new Set();
+      for (const m of floor.monsters || []) {
+        const at = memo.mon[m.idx];
+        if (!Array.isArray(at)) continue;
+        const [x, y, hp] = at;
+        if (Number.isFinite(hp) && hp > 0) m.hp = Math.min(m.maxhp || hp, hp);
+        const key = x + ',' + y;
+        if (Number.isInteger(x) && Number.isInteger(y) && floor.tiles[y] && isTravelable(floor.tiles[y][x]) && !taken.has(key)) {
+          m.x = x; m.y = y;
+        }
+        taken.add(m.x + ',' + m.y);
+      }
+    }
+    if (floor.road && memo.flags) {
+      floor.camped = !!memo.flags.camped;
+      floor.shrined = !!memo.flags.shrined;
+      floor.tollPaid = !!memo.flags.tollPaid;
     }
     if (memo.taken.length) {
       const gone = new Set(memo.taken);
@@ -705,6 +750,10 @@ export class Game {
          * there, and let the company cross it. */
         this.log('The company takes the road to ' + townById(id).name + '.');
         p.dungeonId = roadIdFor(p.dungeonId, id);
+        /* A new crossing: the fire ring, the shrine and the toll are there
+         * to be used again. Only a reload mid-crossing keeps them spent. */
+        const roadMemo = this.floorMemo(p.dungeonId, 0);
+        if (roadMemo) delete roadMemo.flags;
         this.loadFloor(0, 'up');
         return true;
       }
@@ -1225,6 +1274,7 @@ export class Game {
     }
     const memo = this.floorMemo(d.id, floorIdx);
     this.applyFloorMemo(floor, memo);
+    floor.memoKey = this.floorKey(d.id, floorIdx);
     this.currentFloor = floor;
     this.placeOnArrival(floor, arriveAt);
     this.placePartyAround(floor, p);

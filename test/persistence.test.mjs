@@ -275,3 +275,60 @@ test('a generator change forgets the floors but keeps what was dropped on them',
   assert.ok(r, 'the ring dropped in what is now stone is gone');
   assert.ok(isTravelable(f.tiles[r.y][r.x]), 'the ring was left inside a wall');
 });
+
+/* ---- the living, and the road's once-a-crossing places ---- */
+
+test('a wounded monster is still wounded, and still where it was, after a reload', () => {
+  const g = newGame('hurt-keeps', 'fighter');
+  g.loadFloor(0);
+  const f = g.currentFloor;
+  const m = f.monsters.find((x) => x.hp > 1 && Number.isInteger(x.idx));
+  assert.ok(m, 'the rig floor has no monster');
+  m.hp = 1;
+  const spot = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => ({ x: m.x + dx, y: m.y + dy }))
+    .find((c) => isTravelable(f.tiles[c.y][c.x]) && !f.monsters.some((o) => o.x === c.x && o.y === c.y));
+  if (spot) { m.x = spot.x; m.y = spot.y; }
+  const raw = JSON.parse(JSON.stringify(g.save()));
+  const g2 = newGame('hurt-keeps-2', 'fighter');
+  g2.restore(raw);
+  g2.loadFloor(0);
+  const back = g2.currentFloor.monsters.find((x) => x.idx === m.idx);
+  assert.equal(back.hp, 1, 'a monster left at 1 hp came back whole');
+  assert.deepEqual([back.x, back.y], [m.x, m.y], 'it came back where it was generated, not where it was');
+});
+
+test('the fire ring lights once a crossing, reload or no reload', () => {
+  const g = newGame('camp-once', 'fighter');
+  const p = g.state.player;
+  p.dungeonId = 'the-whetstone';
+  p.bossesSlain = { serpent: true };
+  assert.ok(g.travelTo('far-reach'), 'could not set out on the road');
+  const camp = g.currentFloor.camp;
+  assert.ok(camp, 'the road has no fire ring');
+  g.stepOn(camp.x, camp.y);
+  assert.ok(g.currentFloor.camped, 'the rig did not bed down');
+  const raw = JSON.parse(JSON.stringify(g.save()));
+  const g2 = newGame('camp-once-2', 'fighter');
+  g2.restore(raw);
+  g2.loadFloor(0);
+  assert.equal(g2.currentFloor.camped, true, 'a reload mid-crossing lit the fire ring again');
+  /* A new crossing is a new night. */
+  g2.enterTown(undefined, 'the-whetstone');
+  assert.ok(g2.travelTo('far-reach'));
+  assert.equal(!!g2.currentFloor.camped, false, 'a fresh crossing found the fire ring already spent');
+});
+
+test('leaving a floor by the region road files its map under that floor, not the next', () => {
+  /* enterDungeon points the leader at the new dungeon before it loads, and
+   * the snapshot was keyed off the leader — so the floor being left wrote
+   * its map (and now its monsters) over the destination's memory. */
+  const g = newGame('memo-key', 'fighter');
+  g.loadFloor(2);
+  g.currentFloor.monsters.length = 0;
+  for (const row of g.seen) row.fill(true);
+  assert.ok(g.travelTo('temple'), 'the road to the temple’s mouth did not open');
+  const two = g.state.floors['temple:2'];
+  const zero = g.state.floors['temple:0'];
+  assert.ok(two && two.seen && two.seen.every((r) => !r.includes('0')), 'floor three’s map was not kept under floor three');
+  assert.ok(!zero || !zero.seen || zero.seen.some((r) => r.includes('0')), 'floor three’s map was written over floor one');
+});
