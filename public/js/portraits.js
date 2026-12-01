@@ -143,7 +143,9 @@ export const PD_PORTRAITS = {
   ],
 };
 
-function hashName(name) {
+/* The one stable hash of a name: the portrait, the hero's sex and the ring
+ * colour all read it, so the three can never disagree about a member. */
+export function hashName(name) {
   let h = 0;
   for (const ch of String(name || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return h;

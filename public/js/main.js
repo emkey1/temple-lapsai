@@ -22,7 +22,7 @@ import {
 import { routeTo, attackStations } from './route.js';
 import { esc, num } from './html.js';
 import { mergeRegistry, sanitizeRegistry, installExpansion as installInto } from './registry.js';
-import { memberPortrait, npcPortrait } from './portraits.js';
+import { memberPortrait, npcPortrait, hashName } from './portraits.js';
 import { ISO, isoToScreen, screenToIso, diamondPath, paintOrder, makeViewTest } from './iso.js';
 import {
   PRICES, PARTY_LIMIT, shopStock, buyItem, sellPrice, sellItem,
@@ -236,7 +236,6 @@ function viewedMember(g) {
 let selClass = 'fighter';
 let selBackground = 'unremarked';
 let rolled = null;
-let initializing = false;
 
 // Expansion registry merged into every Game; persists locally and is
 // re-hydrated from the server on boot.
@@ -1209,9 +1208,7 @@ function drawRing(x, y, color, opts = {}) {
 
 /* Nothing on a member says man or woman, so the name decides, stably. */
 function heroSex(m) {
-  let h = 0;
-  for (const c of String(m.name || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return h % 2 ? 'female' : 'male';
+  return hashName(m.name) % 2 ? 'female' : 'male';
 }
 
 /* A member as a paper doll: bare body, then head, then everything worn over
@@ -1851,9 +1848,7 @@ function saveRings() {
  * (nothing here is red — red on this map always means something alive). */
 const RING_COLOURS = ['#e8b44a', '#5fd0e8', '#84dd7a', '#c98ae8', '#e8a06a'];
 function ringColour(id) {
-  let h = 0;
-  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  return RING_COLOURS[h % RING_COLOURS.length];
+  return RING_COLOURS[hashName(id) % RING_COLOURS.length];
 }
 
 let viewMode = 'iso';
@@ -3077,8 +3072,6 @@ function shade(hex, f) {
   return 'rgb(' + r + ',' + gg + ',' + b + ')';
 }
 
-let GL = 0; // sentinel
-
 function drawGlyph(x, y, ch, color, dim, pulse) {
   if (x < camX || y < camY || x >= camX + viewW || y >= camY + viewH) return;
   const ctx = els.ctx;
@@ -3336,8 +3329,7 @@ function renderStats(g) {
   if (stanceBtn) {
     stanceBtn.onclick = () => {
       if (!game) return;
-      p.stance = game.memberStance(p) === 'van' ? 'rear' : 'van';
-      game.log(p.name + ' will march ' + (p.stance === 'van' ? 'in the van, ahead of the reins.' : 'in the rear, behind the steel.'));
+      game.setStance(p, game.memberStance(p) === 'van' ? 'rear' : 'van');
       renderStats(game);
       saveGame();
     };
@@ -3674,7 +3666,9 @@ function renderLibrary(g) {
   const p = g && g.state.player;
   if (!p) { els.libraryBlock.innerHTML = ''; return; }
   const done = (id) => g.isDungeonCleared(id);
-  const cleared = ['temple', 'upper', 'serpent'].filter(done).length;
+  /* The engine knows which sanctums are founding ones; a list here would be
+   * one more place to forget when the founding set changes. */
+  const cleared = g.baseDungeonIds().filter(done).length;
   const scrambled = allThatCleared(cleared, registry);
   /* THE SIGNPOST. "No oracle is bound" was true, and useless: it named a
    * problem beside a button whose label ("OPEN THE BLACK LIBRARY") reads as
@@ -4045,10 +4039,6 @@ function saveGame() {
 }
 let saveFailNoted = false;
 let ephemeralNoted = false;
-
-function hasSave() {
-  return playable(STORE).length > 0;
-}
 
 function doContinue() {
   const id = pickLast(STORE);
@@ -4868,11 +4858,8 @@ async function boot() {
      * who you are looking at, which is what "I put the focus on the
      * fighter before moving" was always meant to do. Mid-fight the round
      * decides who acts, and a chip click only picks whose sheet shows. */
-    if (m && m.hp > 0 && m !== game.state.player && game.outOfCombat()) {
-      game.state.party.active = i;
+    if (game.handReins(i)) {
       viewedIdx = null;   /* the sheets follow the reins */
-      game.log(m.name + ' takes the reins.');
-      game.computeVisibility();
       renderGame(game); renderHud(game);
     } else {
       viewedIdx = m === game.state.player ? null : i;
