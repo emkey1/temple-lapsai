@@ -22,6 +22,10 @@ import { adoptParty } from './party.js';
 
 export const SAVE_VERSION = 3;
 
+/* When experience stopped being divided by the size of the company: the
+ * commit that removed the split (7b36715), 2026-08-30 13:31:32 UTC. */
+export const SPLIT_REMOVED_AT = Date.UTC(2026, 7, 30, 13, 31, 32);
+
 export const MIGRATIONS = [
   {
     to: 3,
@@ -41,6 +45,14 @@ export const MIGRATIONS = [
        * and the whole company is brought to the level that buys — the
        * muster's own rule, that a companion stands at the leader's
        * measure. Marked on the state so it can never run twice. */
+      /* A save that never had the flag is not necessarily old. Companies
+       * founded after the split was removed carried no flag either (newState
+       * did not set it), and paying them was the bug. They can be told apart
+       * by when they were founded: every save records `created`, and one
+       * founded after the rule changed was earning unsplit from its first
+       * kill. A save with no `created` at all predates the field, and is old. */
+      const bornUnsplit = Number(game.state.created) >= SPLIT_REMOVED_AT;
+      if (!game.state.xpUnsplit && bornUnsplit) game.state.xpUnsplit = true;
       if (!game.state.xpUnsplit) {
         game.state.xpUnsplit = true;
         const party3 = game.state.party;

@@ -407,7 +407,7 @@ test('a reload never raises a fallen companion', () => {
   b.hp = 0;
   b.maxhp = 1;                                 /* below the class floor: owed a credit */
   const raw = JSON.parse(JSON.stringify(g.save()));
-  delete raw.xpUnsplit; raw.version = 2;                        /* and owed the back pay too */
+  delete raw.xpUnsplit; raw.version = 2; raw.created = Date.UTC(2026, 6, 1);                        /* and owed the back pay too */
   const g2 = newGame('tk-fallen-2', 'fighter');
   g2.restore(raw);
   const c = g2.state.party.members[1];
