@@ -744,3 +744,47 @@ kbd {
   background: repeating-linear-gradient(90deg, var(--amb-dim) 0 4px, transparent 4px 7px);
 }
 #region-legend .sw.sea { background: #0c1a1c; border-color: #3f6b78; }
+
+/* ---------------- touch and small screens ----------------
+ *
+ * The game is played most often from a link now, and a link is opened on a
+ * phone. The desktop layout put a 330px sidebar beside the scene under a
+ * 1.5x zoom, which on a phone pushed the scene off the screen entirely and
+ * the title card over its own NEW ADVENTURER button. Under 820px the scene
+ * sits above the panels at the page's own scale, and the cards fit the
+ * screen. */
+#touch-bar { display: none; }
+@media (pointer: coarse), (max-width: 820px) {
+  #touch-bar {
+    position: absolute;
+    right: 6px;
+    bottom: 70px;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 4px;
+  }
+  #touch-bar button {
+    min-width: 58px;
+    min-height: 40px;
+    padding: 4px 6px;
+    font-size: 11px;
+    letter-spacing: 1px;
+    background: rgba(10,12,8,.82);
+    touch-action: manipulation;
+  }
+}
+@media (max-width: 820px) {
+  html { zoom: 1; }
+  #app { height: 100vh; height: 100dvh; }
+  #topbar { gap: 8px; padding: 4px 8px; flex-wrap: wrap; }
+  #topbar h1 { font-size: 13px; letter-spacing: 2px; }
+  #location { font-size: 11px; white-space: normal; }
+  #main { flex-direction: column; }
+  #viewport { flex: 0 0 auto; height: 52vh; height: 52dvh; border-right: 0; border-bottom: 2px solid var(--ink-dim); }
+  #side { width: auto; flex: 1; min-height: 0; overflow-y: auto; }
+  #log { height: 84px; font-size: 11px; }
+  #overlay { padding: 8px; }
+  .overlay-card { padding: 14px 14px; max-height: calc(100dvh - 16px); }
+  .col { min-width: 0; }
+}

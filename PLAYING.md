@@ -42,6 +42,11 @@ else is a way to do it better.
 
 The keyboard does everything; the mouse is for pointing at the world.
 
+**On a phone or a touch screen**, tap the scene to walk and to strike, and the
+buttons over the scene's corner do the rest — WAIT, REST, SEARCH, TAKE, MAP,
+VIEW and the zoom. A long press on a pack item does nothing (a right-click on
+one drops it), so a thumb cannot throw your gear on the floor.
+
 | Key | What it does |
 | --- | --- |
 | **Arrow keys** / **WASD** / **numpad** | Move a step (eight directions) |

@@ -841,6 +841,10 @@ bottom. Nothing you can pick up is ever red, and nothing but you is drawn `@`.
 
 ## Controls
 
+On a touch screen, taps walk and strike, and a bar of buttons over the scene does what
+the keyboard otherwise would (wait, rest, search, take, map, view, zoom). Under 820px wide
+the scene sits above the panels.
+
 | Key | Action |
 | --- | ------ |
 | `WASD` / arrow keys | Move |

@@ -30,6 +30,19 @@
       <div id="initiative-bar" class="hidden"></div>
       <canvas id="game"></canvas>
       <div id="asset-note" class="hidden"></div>
+      <!-- THE TOUCH BAR: what the keyboard does that a tap cannot. Tapping the
+           scene already walks and strikes; these are the rest. Shown on touch
+           screens and small ones; each button is the key printed on it. -->
+      <div id="touch-bar" aria-label="Actions">
+        <button data-key=" " title="End your turn (Space)">WAIT</button>
+        <button data-key="r" title="Rest until healed (R)">REST</button>
+        <button data-key="f" title="Search the walls (F)">SEARCH</button>
+        <button data-key="g" title="Take what is underfoot (G)">TAKE</button>
+        <button data-key="m" title="The region (M)">MAP</button>
+        <button data-key="v" title="Isometric or top-down (V)">VIEW</button>
+        <button data-key="+" title="Lean in (+)" aria-label="Zoom in">+</button>
+        <button data-key="-" title="Lean out (-)" aria-label="Zoom out">−</button>
+      </div>
       <div id="hud-overlay">
         <div id="hud-hp" class="hudbar"><span class="hud-label">HP</span><div class="bar"><i id="hp-fill"></i><u id="hp-wound"></u></div><b id="hp-text"></b></div>
         <div id="hud-pow" class="hudbar"><span class="hud-label">PWR</span><div class="bar"><i id="pow-fill"></i></div><b id="pow-text"></b></div>
