@@ -370,3 +370,64 @@ test('a companion’s maximum power is summed from their own gear, whoever holds
   g.unequip('ring', mage);
   assert.equal(mage.maxpower, own, 'taking the ring off did not give back her own maximum');
 });
+
+/* ---- a reload repairs the whole company, not only whoever led ---- */
+
+test('a reload repairs every member, not only whoever holds the reins', async () => {
+  /* The load-time repairs were written for a game of one and kept reading
+   * the active member, so a companion came back still holding a two-handed
+   * sword and a shield, with negative wounds and a stale maximum power. */
+  const { getItemTemplate } = await import('../public/js/base.js');
+  const { deepItem } = await import('../public/js/dice.js');
+  const { g } = rig('tk-reload');
+  const b = recruit(g, 'Porter', 'fighter');
+  g.outfitMember(b, 1);
+  b.equipment.weapon = deepItem(getItemTemplate('two-handed-sword'));
+  b.equipment.shield = deepItem(getItemTemplate('small-shield'));
+  b.wounds = -5;
+  b.maxpower = 99; b.power = 99;
+  const raw = JSON.parse(JSON.stringify(g.save()));
+  const g2 = newGame('tk-reload-2', 'fighter');
+  g2.restore(raw);
+  const c = g2.state.party.members[1];
+  assert.equal(c.equipment.shield, null, 'the companion kept a shield beside a two-handed sword');
+  assert.ok(c.inventory.some((it) => it.id === 'small-shield'), 'the shield was not slung to the pack');
+  assert.equal(c.wounds, 0, 'negative wounds survived the reload');
+  assert.equal(c.maxpower, g2.computeMaxPower(c), 'a stale maximum power survived the reload');
+  assert.ok(c.power <= c.maxpower, 'power past its own brim');
+});
+
+test('a reload never raises a fallen companion', () => {
+  /* levelUp added hit points to whoever it was handed, so the back pay or a
+   * load-time settle could stand a fallen member back up for free. */
+  const { g } = rig('tk-fallen');
+  const b = recruit(g, 'Gone', 'thief');
+  while (b.level < 4) g.levelUp(b);
+  while (g.state.player.level < 4) g.levelUp(g.state.player);
+  b.hp = 0;
+  b.maxhp = 1;                                 /* below the class floor: owed a credit */
+  const raw = JSON.parse(JSON.stringify(g.save()));
+  delete raw.xpUnsplit;                        /* and owed the back pay too */
+  const g2 = newGame('tk-fallen-2', 'fighter');
+  g2.restore(raw);
+  const c = g2.state.party.members[1];
+  assert.ok(c.level > 4, 'the rig did not pay the back pay');
+  assert.ok(c.maxhp > 1, 'the rig did not pay the health credit');
+  assert.equal(c.hp, 0, 'a reload stood the fallen back up');
+});
+
+test('a foe bleeding out on its own turn does not carry anybody’s blade', () => {
+  /* Cleave read the ACTIVE member's passive inside killMonster, so a bleed
+   * ticking a foe out on ITS turn had the leading fighter swing for free. */
+  const { g, p } = rig('tk-bleed');
+  clearing(g);
+  const a = beastAt(g, p.x + 1, p.y, { hp: 1 });
+  const b = beastAt(g, p.x, p.y + 1, { hp: 99 });
+  a.bleed = 2; a.bleedDmg = 3; a.aggro = true; b.aggro = true;
+  assert.ok(g.hasPassive('cleave'), 'the rig is not a fighter with Cleave');
+  g.logs.length = 0;
+  g.monsterTakeTurn(a, g.playerDistanceField());
+  assert.ok(a.hp <= 0, 'the bleed did not finish it');
+  assert.equal(b.hp, 99, 'a blade carried on the bleeder’s own turn');
+  assert.equal(g.logs.some((l) => /blade carries/.test(l)), false);
+});

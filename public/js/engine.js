@@ -2385,7 +2385,9 @@ export class Game {
     }
   }
 
-  killMonster(m) {
+  /* `opts.unattended`: the thing died on its own turn — a bleed ticking it
+   * out — so no member struck the blow and no blade can carry from it. */
+  killMonster(m, opts = {}) {
     const p = this.state.player;
     const floor = this.currentFloor;
     /* Dead is dead on the creature as well as on the floor. Every caller
@@ -2399,7 +2401,7 @@ export class Game {
     /* The first blood the company ever draws is the moment the Keeper first
      * notices there is a company to notice. */
     if (this.state.totalKills === 1) this.speak('first-blood');
-    const cleaves = this.hasPassive('cleave') && !this.actorTurn().cleaved;
+    const cleaves = !opts.unattended && this.hasPassive('cleave') && !this.actorTurn().cleaved;
     if (m.boss) this.onBossSlain(m);
     const xp = m.xp || 10;
     this.log('The ' + m.t.name + ' is slain!');
@@ -2543,7 +2545,9 @@ export class Game {
     const c = CLASSES[p.cls] || CLASSES.fighter;
     const hpGain = this.rngOfTurn().d(Math.max(2, c.hpDie)) + Math.max(0, abilityMod(p.stats.con));
     p.maxhp += Math.max(1, hpGain);
-    p.hp = Math.min(p.maxhp, p.hp + Math.max(1, hpGain));
+    /* The fallen stay fallen: a level handed to a body on the floor (the
+     * back pay, a load-time settle) grows the bar, not the pulse. */
+    if (p.hp > 0) p.hp = Math.min(p.maxhp, p.hp + Math.max(1, hpGain));
     p.maxpower = this.computeMaxPower(p);
     p.power = Math.min(p.maxpower, p.power + this.computeMaxPower(p));
     this.uiLog((p === this.state.player ? 'You grow wise and strong — ' : p.name + ' grows wise and strong — ') +
@@ -3135,7 +3139,7 @@ export class Game {
       m.bleed--;
       m.hp -= dmg;
       this.log('The ' + m.t.name + ' bleeds for ' + dmg + '.');
-      if (m.hp <= 0) { this.killMonster(m); return; }
+      if (m.hp <= 0) { this.killMonster(m, { unattended: true }); return; }
     }
 
     const near = this.nearestMember(m);
@@ -4935,6 +4939,25 @@ export class Game {
     const p = this.state.player;
     if (p) {
       if (p.hp <= 0) p.hp = 1;   /* a save caught mid-death resumed at zero */
+      /* EVERY MEMBER IS REPAIRED, not only whoever held the reins when the
+       * save was written. These repairs were written for a game of one and
+       * kept reading `p`, so a companion came back from a reload still
+       * holding a two-handed sword AND a shield, with wounds of -5 and a
+       * maximum power of 99. (The mid-death rule above stays the leader's:
+       * a companion at zero is fallen, and a reload must not raise them.) */
+      const roster0 = ((this.state.party && this.state.party.members) || []).filter(Boolean);
+      for (const m of roster0) this.repairOnLoad(m);
+    }
+    this.restoreCompany();
+    this.currentFloor = null;
+    this.dying = false;
+  }
+
+  /* One member's load-time repairs: what a save written under an older rule
+   * may be carrying, put right for whoever is carrying it. */
+  repairOnLoad(p) {
+    const who = p === this.state.player ? 'You' : (p.name || 'A companion');
+    {
       if (!p.deepest) p.deepest = {};
       if (!Number.isFinite(p.wounds) || p.wounds < 0) p.wounds = 0;
       /* Items in a save are copies of their template as it stood then. A rule
@@ -4955,12 +4978,21 @@ export class Game {
       Object.values(p.equipment || {}).forEach(stamp);
       if (p.equipment && this.isTwoHandedItem(p.equipment.weapon) && p.equipment.shield) {
         p.inventory.push(p.equipment.shield);
-        this.log('You cannot hold the ' + p.equipment.weapon.name + ' and the ' + p.equipment.shield.name + ' at once — the shield goes to your pack.');
+        this.log(who + ' cannot hold the ' + p.equipment.weapon.name + ' and the ' + p.equipment.shield.name + ' at once — the shield goes to ' + (who === 'You' ? 'your' : 'the') + ' pack.');
         p.equipment.shield = null;
       }
       if (!p.buffLevels) p.buffLevels = {};
       if (!p.beatsSeen) p.beatsSeen = {};
       if (!p.npcsMet) p.npcsMet = {};
+    }
+  }
+
+  /* The company-wide half of a load: what is owed or pooled across members,
+   * then each member's numbers settled against the rules as they stand. */
+  restoreCompany() {
+    const p = this.state.player;
+    if (!p) return;
+    {
       /* Characters from before the Arcanum turn: no background to invent
        * for them, but the learning their levels earned is owed in full. */
       for (const m of (this.state.party && this.state.party.members) || []) {
@@ -5053,6 +5085,14 @@ export class Game {
           m.npcsMet = { ...pool.npcsMet };
         }
       }
+      for (const m of ((this.state.party && this.state.party.members) || []).filter(Boolean)) this.settleOnLoad(m);
+    }
+  }
+
+  /* One member's numbers, settled against the rules as they stand now. */
+  settleOnLoad(p) {
+    const me = p === this.state.player;
+    {
       /* A class whose base health was raised should raise it for the character
        * who reported the problem, not only for freshly rolled ones. */
       const c = CLASSES[p.cls];
@@ -5061,13 +5101,16 @@ export class Game {
         if (p.maxhp < floorHp) {
           const credit = floorHp - p.maxhp;
           p.maxhp += credit;
-          p.hp = Math.min(p.maxhp, p.hp + credit);
-          this.log('You are steadier on your feet than you remember. (+' + credit + ' max HP)');
+          if (p.hp > 0) p.hp = Math.min(p.maxhp, p.hp + credit);
+          this.log((me ? 'You are' : (p.name || 'A companion') + ' is') + ' steadier on ' + (me ? 'your' : 'their') + ' feet than you remember. (+' + credit + ' max HP)');
         }
       }
       /* A character part-way to the next level under an older, steeper curve
        * should not have to earn that ground twice. */
-      if (Number.isInteger(p.level) && p.xp >= XP_FOR_LEVEL(p.level)) this.gainXP(0);
+      while (Number.isInteger(p.level) && p.xp >= XP_FOR_LEVEL(p.level)) {
+        p.xp -= XP_FOR_LEVEL(p.level);
+        this.levelUp(p);
+      }
       /* Two numbers claimed to be the maximum power: the one stored on the
        * player, which the bar and every "is it full" test read, and the one
        * derived() computes fresh from class, level and gear, which the
@@ -5087,8 +5130,6 @@ export class Game {
         });
       }
     }
-    this.currentFloor = null;
-    this.dying = false;
   }
 }
 
