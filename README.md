@@ -487,6 +487,7 @@ public/js/
   render.js         The renderer: the sprite bridge, the classic map and the isometric scene
   library.js        The Black Library's panel: binding an oracle, commissioning, installing what was written
   region.js         The region chart (M) and the roads it takes
+  panels.js         The side column: HUD, stat sheet, gear and pack, Codex, Library tab
 data/expansions.json  Persisted generated content (server-side; created on demand, git-ignored)
 ```
 
