@@ -161,3 +161,27 @@ test('each boss is met at the level it was measured against', () => {
     }
   }
 });
+
+test('every roster names only what its floors can draw, and every card has a home', async () => {
+  /* Rosters listed monsters the depth band never let onto a floor — an
+   * otyugh in the Temple, four in the Serpent's halls — while four cards the
+   * undertakings ask for (giant ants, centipedes, hobgoblins, zombies) were
+   * in no roster at all. The endless stair's roster is the whole bestiary by
+   * design (the band picks the deepest of it), so it is left out here. */
+  const { MONSTERS, DUNGEONS: FOUNDING, DROWNED, EMBERWORKS } = await import('../public/js/base.js');
+  const g = newGame('roster-honest');
+  const homes = new Set();
+  for (const d of [...FOUNDING, DROWNED, EMBERWORKS]) {
+    const drawn = new Set();
+    for (let f = 0; f < d.floors; f++) for (const t of g.resolveMonsterPool(d, f)) drawn.add(t.id);
+    for (const id of d.monsterWeights) {
+      if (id === d.bossId) continue;
+      assert.ok(drawn.has(id), `${d.id} lists ${id}, which none of its floors can draw`);
+    }
+    for (const id of drawn) homes.add(id);
+    if (d.bossId) homes.add(d.bossId);
+  }
+  const endless = g.dungeonById('deep');
+  for (let f = 0; f < 30; f++) { const b = g.endlessBossFor(endless, f); if (b) homes.add(b); }
+  for (const m of MONSTERS) assert.ok(homes.has(m.id), `${m.name} is in the bestiary and on no floor`);
+});

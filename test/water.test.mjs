@@ -3,9 +3,9 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { T, W, H, isTravelable, isSlowGoing } from '../public/js/mapgen.js';
+import { T, W, H, isTravelable, isSlowGoing, generateFloor } from '../public/js/mapgen.js';
 import { newGame, floorOf } from './helpers.mjs';
-import { DUNGEONS } from '../public/js/base.js';
+import { DUNGEONS, getMonster } from '../public/js/base.js';
 import { validateMonster } from '../lib/expansion.js';
 
 function pond(g) {
@@ -191,16 +191,24 @@ test('what swims spawns in the water, and nothing else does', () => {
 });
 
 test('a dungeon with no water still finds its swimmers somewhere to stand', () => {
-  /* The Halls of the Serpent hold Giant Snakes and not a drop of water. */
-  const dry = DUNGEONS.find((d) => d.theme !== 'sewers' && (d.monsterWeights || []).includes('giant-snake'));
-  assert.ok(dry, 'no dry dungeon carries an aquatic monster to check');
+  /* This used to look for a dry dungeon whose roster named a swimmer, and
+   * found the Serpent's Giant Snakes — which the depth band never let onto
+   * a Serpent floor, so it checked nothing at all. It builds its own dry
+   * floors with swimmers in the pool instead. */
+  const dry = DUNGEONS.find((d) => d.theme !== 'sewers');
+  const swimmer = getMonster('giant-snake');
+  assert.ok(swimmer && swimmer.props.includes('aquatic'), 'the giant snake no longer swims');
+  let swimmers = 0;
   for (let f = 0; f < dry.floors; f++) {
-    const { floor } = floorOf(dry.id, f, `drylurk-${f}`);
+    const floor = generateFloor({ dungeon: dry, floorIdx: f, seed: 7000 + f, monsterPool: [swimmer, getMonster('goblin'), getMonster('orc')] });
+    assert.ok(!floor.tiles.some((row) => row.includes(T.WATER)), dry.id + ' floor ' + f + ' has water after all');
     for (const m of floor.monsters) {
+      if (m.t.id === 'giant-snake') swimmers++;
       assert.notEqual(floor.tiles[m.y][m.x], T.WATER);
       assert.ok(!m.submerged, `${m.t.name} is submerged in a dungeon with no water`);
     }
   }
+  assert.ok(swimmers > 0, 'no swimmer was ever placed, so nothing was checked');
 });
 
 /* A floor that actually has something lying in wait on it. */

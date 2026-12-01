@@ -613,7 +613,7 @@ export const DUNGEONS = [
     /* The intended company level, floors one to four of the game. Advisory
      * only: the founding sanctums are never gated (see dungeonBarred). */
     level: [1, 4],
-    monsterWeights: ['rat', 'giant-rat', 'giant-spider', 'goblin', 'kobold', 'orc', 'skeleton', 'ghoul', 'mummy', 'living-statue', 'gargoyle', 'otyugh', 'lapsai-demon'],
+    monsterWeights: ['rat', 'giant-rat', 'giant-spider', 'goblin', 'kobold', 'giant-ant', 'centipede', 'orc', 'skeleton', 'ghoul', 'hobgoblin', 'zombie', 'mummy', 'living-statue', 'gargoyle', 'lapsai-demon'],
     bossId: 'lapsai-demon',
   },
   {
@@ -633,7 +633,7 @@ export const DUNGEONS = [
      * Drowned-warren things: leeches and wererats in the water, ghasts and a
      * wraith in the silt, an ogre and a troll in the big drains, a gelatinous
      * cube that IS the drain, and an otyugh minding it. */
-    monsterWeights: ['giant-snake', 'wererat', 'giant-leech', 'ghast', 'wraith', 'ogre', 'gelatinous-cube', 'otyugh', 'troll', 'umber-hulk'],
+    monsterWeights: ['giant-snake', 'wererat', 'giant-leech', 'ghast', 'wraith', 'ogre', 'gelatinous-cube', 'otyugh', 'displacer-beast', 'minotaur', 'troll', 'umber-hulk'],
     bossId: 'umber-hulk',
   },
   {
@@ -650,7 +650,7 @@ export const DUNGEONS = [
      * with things that belong in a swallowed spiral of stone: the ghosts of
      * the worshippers who learned to crawl, a hunter that is never quite where
      * it looks, and the mountain-bones the halls were cut out of. */
-    monsterWeights: ['giant-snake', 'spectre', 'displacer-beast', 'minotaur', 'basilisk', 'wyvern', 'troll', 'ettin', 'stone-giant', 'gorgon', 'dracolisk', 'umber-hulk', 'great-wyrm'],
+    monsterWeights: ['basilisk', 'wyvern', 'troll', 'ettin', 'stone-giant', 'gorgon', 'dracolisk', 'umber-hulk', 'great-wyrm'],
     bossId: 'great-wyrm',
   },
 ];
@@ -695,7 +695,7 @@ export const DROWNED = {
   threat: 5,
   level: [12, 15],
   requires: 'serpent',
-  monsterWeights: ['drowned-thing', 'brine-hound', 'silt-wretch', 'giant-leech', 'ghast', 'wraith', 'spectre', 'otyugh', 'umber-hulk'],
+  monsterWeights: ['drowned-thing', 'brine-hound', 'silt-wretch', 'wraith', 'spectre', 'otyugh', 'umber-hulk'],
   /* The quarter's own, always in its water — see resolveMonsterPool. */
   signature: ['drowned-thing', 'brine-hound', 'silt-wretch'],
   bossId: 'tidewright',
