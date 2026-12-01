@@ -211,3 +211,32 @@ test('a thief in the company finds coin whoever holds the reins', () => {
   t.hp = 0;
   assert.equal(g.goldMul(), fighterOnly, 'a fallen thief is still finding coin');
 });
+
+test('the reins pass only between fights, and only to the living', () => {
+  const g = newGame('reins', 'fighter');
+  g.loadFloor(0);
+  g.currentFloor.monsters.length = 0;
+  const p = g.state.player;
+  const b = makePlayer('Second', 'thief', initialStats('thief'));
+  b.dungeonId = p.dungeonId; b.floorIdx = p.floorIdx; b.x = p.x; b.y = p.y; b.gold = 0;
+  g.state.party.members.push(b);
+  assert.ok(g.handReins(1), 'the reins would not pass in a quiet hall');
+  assert.equal(g.state.player, b);
+  assert.equal(g.handReins(1), false, 'handed to whoever already held them');
+  g.handReins(0);
+  b.hp = 0;
+  assert.equal(g.handReins(1), false, 'the reins went to the fallen');
+  b.hp = 10;
+  g.currentFloor.monsters.push({ t: { name: 'Pursuer', props: [] }, x: p.x + 1, y: p.y, hp: 9, maxhp: 9, aggro: true });
+  assert.equal(g.handReins(1), false, 'the reins changed hands mid-fight');
+});
+
+test('a member marches in the van or the rear, and nowhere else', () => {
+  const g = newGame('stance', 'mage');
+  const p = g.state.player;
+  assert.equal(g.memberStance(p), 'rear');
+  assert.ok(g.setStance(p, 'van'));
+  assert.equal(g.memberStance(p), 'van');
+  assert.equal(g.setStance(p, 'sideways'), false);
+  assert.equal(g.memberStance(p), 'van');
+});

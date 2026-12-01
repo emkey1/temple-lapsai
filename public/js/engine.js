@@ -2483,6 +2483,28 @@ export class Game {
     return (c && c.stance) || 'van';
   }
 
+  /* Change where a member marches. The stat sheet used to write the field
+   * itself; the rule — only van or rear, and saying so — lives here now. */
+  setStance(m, stance) {
+    if (!m || (stance !== 'van' && stance !== 'rear')) return false;
+    m.stance = stance;
+    this.log(m.name + ' will march ' + (stance === 'van' ? 'in the van, ahead of the reins.' : 'in the rear, behind the steel.'));
+    return true;
+  }
+
+  /* HAND THE REINS to member i: between fights only, and only to the living.
+   * The party strip used to set party.active itself and trust its own
+   * checks; the rule is the engine's, so a test can hold it. */
+  handReins(i) {
+    const party = this.state.party;
+    const m = party && party.members[i];
+    if (!m || m.hp <= 0 || m === this.state.player || !this.outOfCombat()) return false;
+    party.active = i;
+    this.log(m.name + ' takes the reins.');
+    this.computeVisibility();
+    return true;
+  }
+
   followTheLeader(leader, free) {
     /* The FREE march (the form-up's column-closing) positions everyone,
      * acted or not — it spends no turns, so it owes the flag nothing. */
