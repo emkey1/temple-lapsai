@@ -146,6 +146,7 @@ const els = {
   dlgLog: $('dlg-log'),
   dlgInput: $('dlg-input'),
   dlgSend: $('dlg-send'),
+  dlgLeave: $('dlg-leave'),
   dlgQuests: $('dlg-quests'),
   viewport: $('viewport'),
   help: $('help'),
@@ -368,6 +369,19 @@ function overlayHideAll() {
  * the second silently overwrites the first. */
 let cardQueue = [];
 let cardShowing = false;
+/* The story card on screen. Help, the ledger and the region map can open over
+ * it (they hide every other card), and closing them used to leave it hidden
+ * with cardShowing still true — so every arrival and beat after that queued
+ * behind a card nobody could see, until death cleared the queue. */
+let cardEl = null;
+
+/* Put the story card back after something opened over it. Every close path
+ * for those cards ends here instead of in a bare overlayHideAll(). */
+function resumeOrHide() {
+  if (cardShowing && cardEl) { overlayShow(cardEl); return; }
+  overlayHideAll();
+  canvasFocus();
+}
 
 function enqueueCard(render) {
   cardQueue.push(render);
@@ -378,6 +392,7 @@ function nextCard() {
   const render = cardQueue.shift();
   if (!render) {
     cardShowing = false;
+    cardEl = null;
     overlayHideAll();
     canvasFocus();
     return;
@@ -385,11 +400,13 @@ function nextCard() {
   cardShowing = true;
   overlayHideAll();
   render();
+  cardEl = els.overlay.querySelector('.overlay-card:not(.hidden)');
 }
 
 function clearCards() {
   cardQueue = [];
   cardShowing = false;
+  cardEl = null;
 }
 
 function showArrival(d) {
@@ -3782,9 +3799,15 @@ function setView(mode) {
 function onKey(e) {
   /* The keyboard outranks the autopilot: any key stops the walk. */
   if (walkPath || walkDest) cancelWalk();
+  /* Tab cycles the panels only when the keyboard is in the game itself. On a
+   * form field, inside an open card, or before there is a game at all, Tab is
+   * the browser's — it was taken everywhere, so nobody could tab from the name
+   * field to ENTER, or through the Oracle form, without a mouse. */
   if (e.key === 'Tab') {
-    e.preventDefault();
-    if (game) setTab(nextTab());
+    const t = e.target;
+    const inForm = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || (t.closest && t.closest('.overlay-card')));
+    const cardUp = !els.overlay.classList.contains('hidden');
+    if (game && !inForm && !cardUp) { e.preventDefault(); setTab(nextTab()); }
     return;
   }
   if (!game) return;
@@ -3937,8 +3960,7 @@ let helpOpen = false;
 
 function closeHelp() {
   helpOpen = false;
-  overlayHideAll();
-  canvasFocus();
+  resumeOrHide();
 }
 
 function openDialogue(npc) {
@@ -4030,7 +4052,13 @@ async function dlgSend() {
   const input = (els.dlgInput.value || '').trim();
   if (!input || !activeNpc) return;
   els.dlgInput.value = '';
-  const hist = await dialogue.talk(activeNpc, game.state.player, input);
+  /* A bound oracle can take seconds to answer. If the player has walked off
+   * and opened somebody else by then, the late reply belongs to the first
+   * conversation — it used to be painted into the second, under the new
+   * person's name. */
+  const npc = activeNpc;
+  const hist = await dialogue.talk(npc, game.state.player, input);
+  if (activeNpc !== npc || !dialogueOpen) return;
   els.dlgLog.innerHTML = '';
   for (const m of hist) appendDlg(m);
 }
@@ -4189,7 +4217,7 @@ function openLedger(midGame) {
   renderLedger();
 }
 function closeLedger() {
-  if (ledgerMidGame && game) { ledgerMidGame = false; overlayHideAll(); canvasFocus(); return; }
+  if (ledgerMidGame && game) { ledgerMidGame = false; resumeOrHide(); return; }
   ledgerMidGame = false;
   doRoster();
 }
@@ -4319,8 +4347,7 @@ function openRegion() {
 function closeRegion() {
   /* Hide the whole overlay, not just the card: the dark backdrop is a separate
    * element, and leaving it up keeps the world both dimmed and click-dead. */
-  overlayHideAll();
-  canvasFocus();
+  resumeOrHide();
 }
 
 /* A place's map glyph: a roof for a town, a cave for a sanctum, a flight of
@@ -4957,7 +4984,14 @@ async function boot() {
   els.btnHelp.onclick = () => showHelp();
   els.btnHelpClose.onclick = () => closeHelp();
   els.dlgSend.onclick = () => dlgSend();
-  els.dlgInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); dlgSend(); } });
+  els.dlgInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); dlgSend(); }
+    /* The input has the focus while you talk, and the page's own key handler
+     * steps aside for inputs — so the ESC the placeholder promises never
+     * arrived. It is answered here. */
+    else if (e.key === 'Escape') { e.preventDefault(); closeDialogue(); }
+  });
+  if (els.dlgLeave) els.dlgLeave.onclick = () => closeDialogue();
 
   els.libActions.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]');
