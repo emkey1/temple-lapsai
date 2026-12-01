@@ -27,6 +27,25 @@ export const PACK_LIMIT = 32;
 /* How far a scroll or a wand reaches: Firebolt's seven paces, in sight. */
 export const ITEM_RANGE = 7;
 
+/* The nearest tile a body could stand on, searching outward from (x, y);
+ * the floor's way up when nothing is near, so a thing is never placed in
+ * stone. */
+export function openGroundNear(floor, x, y) {
+  const ok = (cx, cy) => floor.tiles[cy] && isTravelable(floor.tiles[cy][cx]) && floor.tiles[cy][cx] !== T.WATER;
+  const sx = Number.isInteger(x) ? x : 0, sy = Number.isInteger(y) ? y : 0;
+  if (ok(sx, sy)) return { x: sx, y: sy };
+  for (let r = 1; r < Math.max(W, H); r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        if (ok(sx + dx, sy + dy)) return { x: sx + dx, y: sy + dy };
+      }
+    }
+  }
+  const up = floor.up || floor.entry || { x: sx, y: sy };
+  return { x: up.x, y: up.y };
+}
+
 /* A SAVE IS A FILE A STRANGER CAN WRITE, and "level": "<img onerror=…>" is
  * valid JSON. The UI prints these numbers into its panels as they are, so a
  * loaded save has every number it carries made a number first. Text (names,
@@ -470,7 +489,13 @@ export class Game {
       const [x, y] = key.split(',').map(Number);
       if (floor.tiles[y] && floor.tiles[y][x] !== undefined) floor.tiles[y][x] = T.DOOR_O;
     }
-    for (const d of memo.dropped) floor.items.push({ i: d.i, x: d.x, y: d.y, auto: false });
+    for (const d of memo.dropped) {
+      /* A drop that now sits in stone — the floor was re-cut under it — is
+       * moved to the nearest open ground rather than lost in the wall. */
+      const at = openGroundNear(floor, d.x, d.y);
+      if (at.x !== d.x || at.y !== d.y) { d.x = at.x; d.y = at.y; }
+      floor.items.push({ i: d.i, x: d.x, y: d.y, auto: false });
+    }
   }
 
   restoreSeen(memo) {
@@ -4968,10 +4993,26 @@ export class Game {
      * anything against the generator that produced it. When the generator
      * changes shape, keep the character and forget the floors. */
     if (this.state.genVersion !== GEN_VERSION) {
-      const had = Object.keys(this.state.floors).length;
-      this.state.floors = {};
+      /* Everything a memo says by index or by tile is void — but what the
+       * company put DOWN exists nowhere else. A dropped item is a real thing,
+       * not a fact about the old generator, so it is carried over and laid on
+       * the nearest open ground when the floor is next walked. */
+      const old = this.state.floors || {};
+      const had = Object.keys(old).length;
+      const kept = {};
+      let carried = 0;
+      for (const [key, memo] of Object.entries(old)) {
+        const dropped = memo && Array.isArray(memo.dropped) ? memo.dropped.filter((d) => d && d.i) : [];
+        if (!dropped.length) continue;
+        kept[key] = { killed: [], taken: [], doors: [], dropped, seen: null, charted: null };
+        carried += dropped.length;
+      }
+      this.state.floors = kept;
       this.state.genVersion = GEN_VERSION;
-      if (had) this.log('The depths have been re-cut since you were last down. What you mapped is no longer true.');
+      if (had) {
+        this.log('The depths have been re-cut since you were last down. What you mapped is no longer true' +
+          (carried ? ' — but what you left lying down there is still there, near where you left it.' : '.'));
+      }
     }
     for (const k of ['totalKills', 'created']) this.state[k] = toNum(this.state[k]);
     if (this.state.party) {
