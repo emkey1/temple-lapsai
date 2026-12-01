@@ -10,8 +10,21 @@ import { itemStackKey, getItemTemplate } from '../public/js/base.js';
 import { PACK_LIMIT } from '../public/js/engine.js';
 import { deepItem, applyMagic } from '../public/js/dice.js';
 import { isWorn } from '../public/js/contract.js';
+import { T } from '../public/js/mapgen.js';
 
 const potion = () => deepItem(getItemTemplate('potion-heal'));
+
+/* A lit, empty room around the leader at (10,10), with the floor's monsters
+ * handed back to be placed — items that need a target need one in sight. */
+function openRoom(g, r = 9) {
+  const f = g.currentFloor;
+  for (let y = 10 - r; y <= 10 + r; y++) for (let x = 10 - r; x <= 10 + r; x++) f.tiles[y][x] = T.FLOOR;
+  const p = g.state.player;
+  p.x = 10; p.y = 10;
+  f.monsters = f.monsters.filter((m) => m.hp > 0).slice(0, 2);
+  for (const m of f.monsters) { m.x = 1; m.y = 1; }
+  return f.monsters;
+}
 
 test('two potions off the same shelf stack', () => {
   assert.equal(itemStackKey(potion()), itemStackKey(potion()));
@@ -142,8 +155,9 @@ test('firing a wand from the pack spends a charge and leaves it in the pack', ()
   p.inventory.push(wand);
   const charges = wand.effects.charges;
   /* Something to lance, or the wand fizzles without spending anything. */
-  const m = g.currentFloor.monsters.find((x) => x.hp > 0);
-  if (m) { m.x = p.x + 2; m.y = p.y; m.hp = m.maxhp = 9999; }
+  const m = openRoom(g).find((x) => x.hp > 0);
+  m.x = p.x + 2; m.y = p.y; m.hp = m.maxhp = 9999;
+  g.computeVisibility();
   g.useItem(wand);
   assert.equal(wand.effects.charges, charges - 1, 'the wand did not fire');
   assert.notEqual(p.equipment.weapon, wand, 'FIRE equipped the wand instead');
@@ -172,4 +186,50 @@ test('but a wand can still be taken in hand deliberately', () => {
   g.equip(wand, p);
   assert.equal(p.equipment.weapon, wand, 'WIELD could not put the wand in the hand');
   assert.equal(wand.effects.charges, charges, 'taking it in hand burned a charge');
+});
+
+test('a scroll of flame burns only what is in sight and in reach', () => {
+  /* It took the nearest monster on the whole FLOOR — through walls, out of
+   * sight, twenty tiles off — and burned it from a quiet room. */
+  const g = newGame('flame-reach');
+  g.loadFloor(0);
+  const p = g.state.player;
+  const [far] = openRoom(g);
+  const scroll = deepItem(getItemTemplate('scroll-flame'));
+  p.inventory.push(scroll);
+  /* Behind a wall, a few paces off: unseen. */
+  far.x = 22; far.y = 10; far.hp = far.maxhp = 999;
+  for (let y = 0; y < g.currentFloor.tiles.length; y++) g.currentFloor.tiles[y][20] = T.WALL;
+  g.computeVisibility();
+  g.useItem(scroll);
+  assert.equal(far.hp, 999, 'the flame burned a monster nobody could see');
+  assert.ok(p.inventory.includes(scroll), 'the scroll was spent with nothing to burn');
+  /* In sight but past seven paces. */
+  far.x = 19; far.y = 1;
+  g.computeVisibility();
+  g.useItem(scroll);
+  assert.equal(far.hp, 999, 'the flame reached past seven paces');
+  /* In sight and in reach. */
+  far.x = 14; far.y = 10;
+  g.computeVisibility();
+  g.useItem(scroll);
+  assert.ok(far.hp < 999, 'the flame missed a monster in plain sight');
+  assert.equal(p.inventory.includes(scroll), false, 'the scroll was not spent');
+});
+
+test('a wand with nothing in sight is held, not spent', () => {
+  const g = newGame('wand-held');
+  g.loadFloor(0);
+  const p = g.state.player;
+  const [m] = openRoom(g);
+  m.x = 22; m.y = 10;
+  for (let y = 0; y < g.currentFloor.tiles.length; y++) g.currentFloor.tiles[y][20] = T.WALL;
+  g.computeVisibility();
+  const wand = deepItem(getItemTemplate('wand-of-frost'));
+  p.inventory.push(wand);
+  const charges = wand.effects.charges;
+  const turn = g.turn;
+  g.useItem(wand);
+  assert.equal(wand.effects.charges, charges, 'a charge was spent on nothing');
+  assert.equal(g.turn, turn, 'a turn was spent on nothing');
 });
