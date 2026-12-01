@@ -335,16 +335,34 @@ function populateWater(grid, rng, theme, rooms, floorIdx, den, cache) {
 }
 
 /* Somewhere wet to put something worth wading for. */
-function findWetSpot(grid, rng, up, clearDist) {
+function findWetSpot(grid, rng, up, clearDist, avoid) {
   const wet = [];
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
       if (grid[y][x] !== T.WATER) continue;
       if (Math.abs(x - up.x) + Math.abs(y - up.y) < clearDist) continue;
+      if (isTaken(avoid, x, y)) continue;
       wet.push({ x, y });
     }
   }
-  return wet.length ? wet[rng.int(0, wet.length - 1)] : null;
+  return wet.length ? claim(avoid, wet[rng.int(0, wet.length - 1)]) : null;
+}
+
+/* ONE THING TO A TILE. findSpot never asked what was already standing where
+ * it pointed, so monsters were placed on top of each other — measured, over a
+ * thousand stacked pairs in 1,200 floors, where the engine only ever finds
+ * the first body on a tile — and townsfolk on top of monsters. Bodies
+ * (monsters, people, the altar) take a tile each; so do items, from each
+ * other. `avoid` is the set of tiles a placement must not share, or a list of
+ * them; the first set in it is the one the new placement claims. */
+function isTaken(avoid, x, y) {
+  if (!avoid) return false;
+  const key = x + ',' + y;
+  return (Array.isArray(avoid) ? avoid : [avoid]).some((set) => set.has(key));
+}
+function claim(avoid, pos) {
+  if (avoid && pos) (Array.isArray(avoid) ? avoid[0] : avoid).add(pos.x + ',' + pos.y);
+  return pos;
 }
 
 function cx(r) { return r.x + Math.floor(r.w / 2); }
@@ -353,7 +371,7 @@ function cy(r) { return r.y + Math.floor(r.h / 2); }
 /* Bumped whenever the generator changes shape or its rng draws move. Floor
  * memories record "monster 4 is dead" by index, so they are only meaningful
  * against the generator that produced them. */
-export const GEN_VERSION = 7;   /* corridors carved two wide — every leg of them */
+export const GEN_VERSION = 8;   /* one body to a tile */
 
 const CACHE = 3;   /* a hidden cache is CACHE x CACHE */
 
@@ -531,7 +549,7 @@ function insideDen(den, x, y) {
   return x >= den.x - 1 && x <= den.x + den.w && y >= den.y - 1 && y <= den.y + den.h;
 }
 
-function findSpot(grid, rooms, up, rng, clearDist, den) {
+function findSpot(grid, rooms, up, rng, clearDist, den, avoid) {
   for (let tries = 0; tries < 40; tries++) {
     const r = rng.pick(rooms);
     const x = r.x + rng.int(0, r.w - 1);
@@ -539,7 +557,8 @@ function findSpot(grid, rooms, up, rng, clearDist, den) {
     if (grid[y][x] !== T.FLOOR) continue;
     if (insideDen(den, x, y)) continue;
     if (Math.abs(x - up.x) + Math.abs(y - up.y) < clearDist) continue;
-    return { x, y };
+    if (isTaken(avoid, x, y)) continue;
+    return claim(avoid, { x, y });
   }
   return null;
 }
@@ -621,6 +640,9 @@ export function generateFloor(opts) {
   const threat = dungeon.threat || 0;
   const monsterPool = opts.monsterPool && opts.monsterPool.length ? opts.monsterPool : null;
 
+  /* Who stands where, and what lies where — see isTaken. */
+  const bodies = new Set();
+  const goods = new Set();
   const monsters = [];
   const monsterCount = 7 + floorIdx * 4 + rng.int(0, 3);
   for (let i = 0; i < monsterCount; i++) {
@@ -629,8 +651,8 @@ export function generateFloor(opts) {
     /* A thing that lives in water lives IN the water. The Upper Reaches had
      * Giant Leeches standing about on dry stone in a drowned warren. */
     const swims = t.props && t.props.indexOf('aquatic') >= 0;
-    const wet = swims ? findWetSpot(grid, rng, up, 6) : null;
-    const pos = wet || findSpot(grid, rooms, up, rng, 6, den);
+    const wet = swims ? findWetSpot(grid, rng, up, 6, bodies) : null;
+    const pos = wet || findSpot(grid, rooms, up, rng, 6, den, bodies);
     if (!pos) continue;
     const m = scaledMonster(t, pos, threat, floorIdx, false);
     /* Lying in wait under the surface, until something wades past. */
@@ -646,6 +668,7 @@ export function generateFloor(opts) {
     };
     if (grid[pay.y][pay.x] === T.DEN) {
       monsters.push(scaledMonster(boss, pay, threat, floorIdx, true));
+      bodies.add(pay.x + ',' + pay.y);
     }
   }
 
@@ -659,8 +682,8 @@ export function generateFloor(opts) {
      * drain is a wager rather than a detour. The same items, not extra ones —
      * this is a decision, not a bonus. Nothing is placed anywhere the player
      * cannot see it from dry land, since it has to be a choice you can make. */
-    const wet = rng.chance(0.3) ? findWetSpot(grid, rng, up, 3) : null;
-    const pos = wet || findSpot(grid, rooms, up, rng, 3, den);
+    const wet = rng.chance(0.3) ? findWetSpot(grid, rng, up, 3, goods) : null;
+    const pos = wet || findSpot(grid, rooms, up, rng, 3, den, goods);
     if (!pos) continue;
     items.push({ i: it, x: pos.x, y: pos.y, auto: it.kind === 'special' });
   }
@@ -690,7 +713,7 @@ export function generateFloor(opts) {
 
   /* At least one thing to drink, every floor. */
   if (opts.pickConsumable) {
-    const pos = findSpot(grid, rooms, up, rng, 4, den);
+    const pos = findSpot(grid, rooms, up, rng, 4, den, goods);
     if (pos) {
       const it = opts.pickConsumable(floorIdx, rng);
       if (it) items.push({ i: it, x: pos.x, y: pos.y, auto: false });
@@ -699,7 +722,8 @@ export function generateFloor(opts) {
 
   const npcs = [];
   for (const tpl of (opts.npcs || [])) {
-    const pos = findSpot(grid, rooms, up, rng, 2, den);
+    /* A person stands on clear ground: not on a monster, not on the loot. */
+    const pos = findSpot(grid, rooms, up, rng, 2, den, [bodies, goods]);
     if (pos) npcs.push({ tpl, x: pos.x, y: pos.y });
   }
 
@@ -710,7 +734,7 @@ export function generateFloor(opts) {
    * earlier would move every monster and item after it — which silently
    * invalidates the floor memories in existing saves, since those record
    * "monster 4 is dead" by index. */
-  const altar = findSpot(grid, rooms, up, rng, 8, den);
+  const altar = findSpot(grid, rooms, up, rng, 8, den, [bodies, goods]);
   if (altar) grid[altar.y][altar.x] = T.ALTAR;
 
   /* Stable ids, assigned in generation order. Because a floor regenerates
@@ -1140,10 +1164,12 @@ export function generateRoadFloor(opts) {
   const threat = (opts.dungeon && opts.dungeon.threat) || 0;
   const pool = opts.monsterPool && opts.monsterPool.length ? opts.monsterPool : null;
   const monsters = [];
+  const bodies = new Set();
+  const goods = new Set();
   for (let i = 0, n = 4 + rng.int(0, 3); i < n; i++) {
     const t = pool ? pickWeighted(rng, pool) : null;
     if (!t) continue;
-    const pos = findSpot(tiles, rooms, roadBack, rng, 5, null);
+    const pos = findSpot(tiles, rooms, roadBack, rng, 5, null, bodies);
     if (!pos) continue;
     monsters.push(scaledMonster(t, pos, threat, 0, false));
   }
@@ -1151,7 +1177,7 @@ export function generateRoadFloor(opts) {
   for (let i = 0, n = 2 + rng.int(0, 2); i < n; i++) {
     const it = opts.pickItem ? opts.pickItem(0, rng) : null;
     if (!it) continue;
-    const pos = findSpot(tiles, rooms, roadBack, rng, 3, null);
+    const pos = findSpot(tiles, rooms, roadBack, rng, 3, null, goods);
     if (!pos) continue;
     items.push({ i: it, x: pos.x, y: pos.y, auto: it.kind === 'special' });
   }
@@ -1161,13 +1187,13 @@ export function generateRoadFloor(opts) {
     { x: mid.x, y: Math.max(12, mid.y - 2), piece: 'woodenCrate_S' },
   ];
   /* A camp: a fire ring off the road, where the company can bed down once. */
-  const camp = findSpot(tiles, rooms, roadBack, rng, 6, null) || { x: mid.x, y: mid.y };
+  const camp = findSpot(tiles, rooms, roadBack, rng, 6, null, [bodies, goods]) || { x: mid.x, y: mid.y };
   props.push({ x: camp.x, y: camp.y, atlas: 102 });   /* the grassland campfire */
   /* A ruined wayside shrine, its saint worn faceless: a coin, and a clear road. */
-  const shrine = findSpot(tiles, rooms, roadBack, rng, 8, null) || { x: mid.x, y: mid.y - 1 };
+  const shrine = findSpot(tiles, rooms, roadBack, rng, 8, null, [bodies, goods]) || { x: mid.x, y: mid.y - 1 };
   props.push({ x: shrine.x, y: shrine.y, piece: 'stoneColumn_S' });
   /* A pedlar who works the road both ways, and a toll-man at the crossing. */
-  const pedlarSpot = findSpot(tiles, rooms, roadBack, rng, 6, null) || { x: mid.x, y: mid.y + 1 };
+  const pedlarSpot = findSpot(tiles, rooms, roadBack, rng, 6, null, [bodies, goods]) || { x: mid.x, y: mid.y + 1 };
   const npcs = [{
     tpl: {
       id: 'road-pedlar', name: 'A Pedlar', sex: 'male', title: 'working the coast road', color: 'amber',
