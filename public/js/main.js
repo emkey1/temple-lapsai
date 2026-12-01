@@ -4899,7 +4899,25 @@ async function boot() {
 
   els.equipmentBlock.addEventListener('click', equipmentClick);
   els.inventoryBlock.addEventListener('click', inventoryClick);
-  els.inventoryBlock.addEventListener('contextmenu', (e) => { inventDrop(e); e.preventDefault(); });
+  /* A right-click drops; a long press on a phone ALSO fires contextmenu,
+   * and dropped whatever the thumb rested on. Only a mouse drops this way. */
+  let lastPointer = 'mouse';
+  els.inventoryBlock.addEventListener('pointerdown', (e) => { lastPointer = e.pointerType || 'mouse'; });
+  els.inventoryBlock.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (lastPointer === 'touch') return;
+    inventDrop(e);
+  });
+  /* The touch bar: each button is the key printed on it, through the same
+   * handler the keyboard uses, so the two cannot disagree. */
+  const touchBar = document.getElementById('touch-bar');
+  if (touchBar) {
+    touchBar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-key]');
+      if (!b || !game) return;
+      onKey({ key: b.dataset.key, code: '', shiftKey: false, target: document.body, preventDefault() {} });
+    });
+  }
   els.beltBlock.addEventListener('click', beltClick);
 
   window.addEventListener('resize', () => { fitCanvas(); if (game) renderGame(game); });
