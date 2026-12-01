@@ -13,8 +13,9 @@ import { installExpansion as installInto } from './registry.js';
 import { loreBriefing } from './world.js';
 import {
   currentTab, els, game, logLine, overlayShow, persistRegistry,
-  registry, renderCodex, renderGear, renderLibrary, saveGame,
+  registry, saveGame,
 } from './main.js';
+import { renderCodex, renderGear, renderLibrary } from './panels.js';
 
 /* ---------------- library overlay & expansions ---------------- */
 export const EXP_ACTIONS = [
