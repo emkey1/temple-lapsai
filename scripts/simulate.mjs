@@ -22,38 +22,18 @@ import zlib from 'node:zlib';
 import { Game, initialStats, PACK_LIMIT } from '../public/js/engine.js';
 import { abilitiesFor, getItemTemplate } from '../public/js/base.js';
 import { T, W, H, isTravelable } from '../public/js/mapgen.js';
+import { emptyRegistry, installExpansion } from '../public/js/registry.js';
 import { shopStock, buyItem, sellItem, takeRoom, hireMember, hireCost, raiseMember, fallenMembers } from '../public/js/town.js';
 
 /* ---- the rig ---- */
 
 /* A Library expansion file (data/expansions.json) is a flat list of validated
  * entries, each with an id and a type. Fold them into the registry shape the
- * engine reads — the same mapping main.js's installExpansion does — so a
- * written dungeon can be entered with --registry and --at. */
+ * engine reads through registry.js's installExpansion — the same function the
+ * game uses, so a written dungeon arrives here exactly as it would in play. */
 function registryFromEntries(entries) {
-  const reg = { items: [], monsters: [], dungeons: [], abilities: [] };
-  for (const exp of Array.isArray(entries) ? entries : []) {
-    if (!exp || !exp.id) continue;
-    if (exp.type === 'monster') { reg.monsters.push(exp); continue; }
-    if (exp.type === 'item') { reg.items.push(exp); continue; }
-    if (exp.type === 'ability') { reg.abilities.push(exp); continue; }
-    if (exp.type !== 'dungeon') continue;
-    const monsters = (exp.monsters || []).filter((m) => m && m.id);
-    const boss = exp.boss && exp.boss.id ? exp.boss : null;
-    reg.dungeons.push({
-      id: exp.id, type: 'dungeon',
-      name: exp.name, title: exp.title, flavor: exp.flavor,
-      floors: exp.floors || 3, theme: exp.theme || 'temple', threat: exp.threat || 0,
-      monsterWeights: [...monsters.map((m) => m.id), boss ? boss.id : null].filter(Boolean),
-      bossId: boss ? boss.id : null,
-      requires: exp.requires || 'serpent',
-      minLevel: exp.minLevel || 0,
-      level: exp.level || null,
-      region: exp.region || null,
-      regionNote: exp.regionNote || '',
-      written: true,
-    });
-  }
+  const reg = emptyRegistry();
+  for (const exp of Array.isArray(entries) ? entries : []) installExpansion(reg, exp);
   return reg;
 }
 

@@ -148,3 +148,38 @@ test('a loaded save has every number it carries made a number', () => {
   assert.equal(typeof g2.state.totalKills, 'number');
   assert.equal(typeof g2.purse(), 'number');
 });
+
+/* ---- one installer, for the game and the robot delver ---- */
+
+test('a written dungeon installs as its own bestiary, boss and gate', async () => {
+  /* The robot delver kept its own copy of this and it had drifted: a
+   * validated dungeon's monsters carry no ids until installed, so the
+   * copy dropped the whole bestiary and the boss. */
+  const { installExpansion, emptyRegistry } = await import('../public/js/registry.js');
+  const exp = { ...validateDungeon({ name: 'The Ash Vault', floors: 3, monsters: [{ name: 'Cinder Hound', tier: 2 }, { name: 'Ash Wight', tier: 3 }], boss: { name: 'Ash King', tier: 8 } }), id: 'exp-ash' };
+  const reg = emptyRegistry();
+  assert.equal(installExpansion(reg, exp), 'exp-ash');
+  const d = reg.dungeons[0];
+  assert.deepEqual(d.monsterWeights, ['exp-ash-m0', 'exp-ash-m1', 'exp-ash-boss']);
+  assert.equal(d.bossId, 'exp-ash-boss');
+  assert.deepEqual(reg.monsters.map((m) => m.id).sort(), ['exp-ash-boss', 'exp-ash-m0', 'exp-ash-m1']);
+  assert.equal(d.requires, 'temple');
+  assert.equal(d.minLevel, exp.minLevel, 'with no company to ask, the written gate should stand');
+  /* With a company, the gate is capped at its level. */
+  const reg2 = emptyRegistry();
+  installExpansion(reg2, exp, { companyLevel: 3 });
+  assert.equal(reg2.dungeons[0].minLevel, 3);
+  /* And a second install of the same dungeon changes nothing. */
+  assert.equal(installExpansion(reg, exp), 'exp-ash');
+  assert.equal(reg.dungeons.length, 1);
+});
+
+test('the installer refuses what it cannot believe', async () => {
+  const { installExpansion, emptyRegistry } = await import('../public/js/registry.js');
+  const reg = emptyRegistry();
+  assert.equal(installExpansion(reg, { type: 'item', id: HOSTILE, name: 'Knife', kind: 'weapon' }), false);
+  assert.equal(installExpansion(reg, { type: 'dungeon', id: HOSTILE, name: 'Pit' }), false);
+  assert.equal(installExpansion(reg, null), false);
+  assert.equal(installExpansion(reg, { type: 'mystery', id: 'x' }), false);
+  assert.deepEqual(reg, emptyRegistry());
+});

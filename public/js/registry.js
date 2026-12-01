@@ -116,3 +116,84 @@ export function mergeRegistry(base, extra) {
   }
   return out;
 }
+
+/* The engine reads `props`. Expansions written before the content contract
+ * existed carry `properties`; accept both so old data still behaves. */
+export function normaliseMonster(m) {
+  if (!m || typeof m !== 'object') return m;
+  if (!Array.isArray(m.props) && Array.isArray(m.properties)) {
+    return { ...m, props: m.properties };
+  }
+  return m;
+}
+
+const freshId = () => 'exp-' + Math.random().toString(36).slice(2, 8);
+
+/* INSTALL ONE EXPANSION into a registry, in the shape the engine reads: a
+ * written dungeon becomes its own bestiary (one id per monster, and the
+ * boss), a dungeon record pointing at them, and the gate it opens at. Every
+ * entry is checked on the way in.
+ *
+ * This was main.js's alone, and the robot delver kept its own copy for
+ * --registry — which had drifted: a validated dungeon's monsters carry no
+ * ids until they are installed, so the copy's id filter dropped the whole
+ * bestiary and the boss, and its gate defaulted to the serpent rather than
+ * the temple. One function now, for both.
+ *
+ * `opts.companyLevel` caps the gate at the company's own level, so a sanctum
+ * the company commissioned is never a door it cannot open; with no company
+ * to ask (a file folded before a game exists), the written gate stands.
+ * Returns the dungeon's id, true for anything else installed, false for
+ * nothing. */
+export function installExpansion(registry, exp, opts = {}) {
+  if (!exp || typeof exp !== 'object') return false;
+  const type = exp.type || exp._t;
+  if (type === 'dungeon') {
+    const id = exp.id || freshId();
+    if (!isSafeId(id)) return false;
+    /* Returning the id (not bare true) lets a fresh commission be signposted
+     * against the gates it was actually registered with. */
+    if (registry.dungeons.some((d) => d.id === id)) return id;
+    const monsters = (Array.isArray(exp.monsters) ? exp.monsters : [])
+      .map((m, i) => sanitizeEntry('monsters', { ...normaliseMonster(m), id: id + '-m' + i }))
+      .filter(Boolean);
+    const boss = exp.boss ? sanitizeEntry('monsters', { ...normaliseMonster(exp.boss), id: id + '-boss' }) : null;
+    for (const m of boss ? [boss, ...monsters] : monsters) {
+      registry.monsters = registry.monsters.filter((x) => x.id !== m.id);
+      registry.monsters.push(m);
+    }
+    const written = Number(exp.minLevel) || 0;
+    const gate = Number.isFinite(opts.companyLevel) ? Math.min(written, opts.companyLevel) : written;
+    registry.dungeons.push(sanitizeEntry('dungeons', {
+      id, type: 'dungeon',
+      name: exp.name, title: exp.title, flavor: exp.flavor,
+      floors: exp.floors || 3, theme: exp.theme || 'temple', threat: exp.threat || 0,
+      monsterWeights: [...monsters.map((m) => m.id), boss ? boss.id : null].filter(Boolean),
+      bossId: boss ? boss.id : null,
+      requires: exp.requires || 'temple',
+      /* The strength it was cut for — capped at the company's own level.
+       * The generator pitches the boss at the leader, but it can overshoot the
+       * company, and XP down here is finite: nothing respawns, so a gate the
+       * company cannot reach is not pacing, it is a wall. */
+      minLevel: gate,
+      /* The band THE REGION prints, its floor capped to match the gate so the
+       * sign and the door agree. */
+      level: gate ? [gate, Math.max(gate, Array.isArray(exp.level) ? (exp.level[1] || gate) : gate + 3)] : null,
+      region: exp.region || null,
+      regionNote: exp.regionNote || '',
+      written: true,
+    }));
+    return id;
+  }
+  const lists = { monster: 'monsters', item: 'items', ability: 'abilities' };
+  if (lists[type]) {
+    const key = lists[type];
+    const id = exp.id || freshId();
+    const clean = sanitizeEntry(key, { ...(type === 'monster' ? normaliseMonster(exp) : exp), id });
+    if (!clean) return false;
+    registry[key] = registry[key].filter((x) => x.id !== id);
+    registry[key].push(clean);
+    return true;
+  }
+  return false;
+}
