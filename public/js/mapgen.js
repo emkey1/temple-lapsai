@@ -368,6 +368,19 @@ function claim(avoid, pos) {
 function cx(r) { return r.x + Math.floor(r.w / 2); }
 function cy(r) { return r.y + Math.floor(r.h / 2); }
 
+/* How many mouths each town's field can hold, and which ways down open at
+ * the Far Reach: the drowned quarter, and whatever the Whetstone had no room
+ * for. */
+export const WHETSTONE_MOUTHS = 12;
+export const REACH_MOUTHS = 10;
+export function reachMouthsFor(dungeons) {
+  const list = dungeons || [];
+  return [
+    ...list.filter((d) => d.id === 'drowned'),
+    ...list.filter((d) => d.id !== 'drowned').slice(WHETSTONE_MOUTHS),
+  ];
+}
+
 /* Bumped whenever the generator changes shape or its rng draws move. Floor
  * memories record "monster 4 is dead" by index, so they are only meaningful
  * against the generator that produced them. */
@@ -931,12 +944,14 @@ export function generateTownFloor(dungeons) {
    * One column spaced five apart ran out of field at the sixth mouth and
    * dropped it silently — three founding sanctums plus two written ones and
    * the next one you commissioned was reachable by id and by nothing else.
-   * Two columns, spaced four: eleven ways down before anything is lost. */
+   * Two columns of six, spaced four: twelve ways down. A third column would
+   * stand in the houses, so anything past twelve opens at the Far Reach
+   * instead (reachMouthsFor), and the region chart reaches all of them. */
   const mouths = [];
   (dungeons || []).filter((d) => d.id !== 'drowned').forEach((d, i) => {
+    if (i >= WHETSTONE_MOUTHS) return;
     const col = Math.floor(i / 6);
     const x = 52 - col * 4, y = 10 + (i % 6) * 4;
-    if (y > 36 || col > 1) return;
     tiles[y][x] = T.DOWN;
     /* The name carries the strength the place was cut for, so the choice is
      * made at the mouth rather than one floor down. */
@@ -1084,12 +1099,15 @@ export function generateReachFloor(dungeons) {
     ],
   });
 
-  /* The mouths: the drowned quarter, and any other way down the company has
-   * found, in a column along the eastern green. */
+  /* The mouths: the drowned quarter first, and then every way down the
+   * Whetstone's field had no room for, in two columns along the eastern
+   * green. The comment said "any other way down" and the filter took the
+   * drowned quarter alone, so a thirteenth written sanctum had no mouth in
+   * either town. */
   const mouths = [];
-  (dungeons || []).filter((d) => d.id === 'drowned').forEach((d, i) => {
-    const x = 45, y = 12 + (i % 5) * 5;
-    if (y > 34) return;
+  reachMouthsFor(dungeons).forEach((d, i) => {
+    if (i >= REACH_MOUTHS) return;
+    const x = 45 - Math.floor(i / 5) * 3, y = 12 + (i % 5) * 5;
     tiles[y][x] = T.DOWN;
     mouths.push({
       x, y, dungeonId: d.id,
