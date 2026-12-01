@@ -44,6 +44,14 @@ import {
   rangeRings, renderGame, ringColour, saveRings, setIsoZoom, setViewMode,
   setWallMode, ts, viewH, viewMode, viewW, wallMode,
 } from './render.js';
+import {
+  EXP_ACTIONS, askWhatItServes, bindOracle, doExpand, fetchExpansions, forgetOracle,
+  installExpansion, onProviderPicked, openLibrary, oracle, paintOracle, refreshOracle,
+  testOracle,
+} from './library.js';
+import {
+  closeRegion, openRegion,
+} from './region.js';
 
 /* ---------------- constants ---------------- */
 const REGISTRY_KEY = 'lapsai-registry';
@@ -218,7 +226,7 @@ const CONTROLS = [
 
 /* ---------------- state ---------------- */
 export let game = null;
-let currentTab = 'stats';
+export let currentTab = 'stats';
 /* A member's colour follows the MEMBER. `partyTint` still maps a slot to a
  * hue, but which slot belongs to whom is decided once, when they join, and
  * carried on the character — so redrawing the line does not repaint the
@@ -245,7 +253,7 @@ let rolled = null;
 
 // Expansion registry merged into every Game; persists locally and is
 // re-hydrated from the server on boot.
-let registry = {
+export let registry = {
   items: [],
   monsters: [],
   dungeons: [],
@@ -260,7 +268,7 @@ function loadRegistry() {
   } catch (e) { /* ignore */ }
   return registry;
 }
-function persistRegistry() {
+export function persistRegistry() {
   try { STORE.setItem(REGISTRY_KEY, JSON.stringify(registry)); } catch (e) { /* ignore */ }
 }
 
@@ -276,7 +284,7 @@ function makeGame() {
 }
 
 /* ---------------- log ---------------- */
-function logLine(text, kind) {
+export function logLine(text, kind) {
   if (!text) return;
   const d = document.createElement('div');
   d.className = 'l' + (kind ? ' ' + kind : '');
@@ -347,7 +355,7 @@ function makeUI() {
 }
 
 /* ---------------- overlays -------------*/
-function overlayShow(el) {
+export function overlayShow(el) {
   /* One card at a time. Showing a card without hiding the others is what put
    * the Black Library on screen beside a story beat, and four CAMP cards in a
    * row — every path that shows a card comes through here, so the rule belongs
@@ -382,7 +390,7 @@ let cardEl = null;
 
 /* Put the story card back after something opened over it. Every close path
  * for those cards ends here instead of in a bare overlayHideAll(). */
-function resumeOrHide() {
+export function resumeOrHide() {
   if (cardShowing && cardEl) { overlayShow(cardEl); return; }
   overlayHideAll();
   canvasFocus();
@@ -1174,14 +1182,14 @@ function onCanvasLeave() {
  * and the turn readout beside them — because with a company on the board,
  * "whose turn is it and how far can they still go" belongs on the screen. */
 function renderInitiative(g) {
-  const bar = els.iniBar;
-  if (!bar) return;
+  const strip = els.iniBar;
+  if (!strip) return;
   const r = g._round;
   if (!g.currentFloor || !r || g.outOfCombat() || g.dying) {
-    bar.classList.add('hidden');
+    strip.classList.add('hidden');
     return;
   }
-  bar.classList.remove('hidden');
+  strip.classList.remove('hidden');
   const p = g.state.player;
   const at = g.actorTurn(p);
   const out = [];
@@ -1207,7 +1215,7 @@ function renderInitiative(g) {
   const left = Math.max(0, speed - (at.moved || 0));
   out.push('<span class="ini-turn">moves ' + left + '/' + speed +
     ' · strike or SPACE ends</span>');
-  bar.innerHTML = out.join('');
+  strip.innerHTML = out.join('');
 }
 
 /* Would this step draw blood on the way out? Leaving a square a woken
@@ -1624,7 +1632,7 @@ function flavorTitle(it) {
   return it && it.flavor ? ' title="' + esc(it.flavor) + '"' : '';
 }
 
-function renderGear(g) {
+export function renderGear(g) {
   renderPartyStrip(g);
   const p = viewedMember(g);
   if (!p) return;
@@ -1709,7 +1717,7 @@ function codexSection(title, body) {
   return '<h3 class="pane">' + title + '</h3>' + (body || '<div class="tiny">Nothing is written here yet.</div>');
 }
 
-function renderCodex(g) {
+export function renderCodex(g) {
   if (!g || !g.state.player) { els.dungeonCodex.innerHTML = ''; return; }
   const p = g.state.player;
 
@@ -1828,7 +1836,7 @@ function allThatCleared(clearedCount, reg) {
   return lines.length ? lines.join(' ') : null;
 }
 
-function renderLibrary(g) {
+export function renderLibrary(g) {
   const p = g && g.state.player;
   if (!p) { els.libraryBlock.innerHTML = ''; return; }
   const done = (id) => g.isDungeonCleared(id);
@@ -2176,7 +2184,7 @@ async function dlgSend() {
  * behaviour wearing a new key. */
 let charId = null;
 
-function saveGame() {
+export function saveGame() {
   if (!game || !game.state || !game.state.player) return;
   /* Not mid-death. The save fires on the keystroke that kills you, so writing
    * it here is what let a reload resume alive at zero hit points. */
@@ -2428,506 +2436,6 @@ function ledgerClick(e) {
   if (charId === id) charId = null;
   renderLedger();
   setBootNote();
-}
-
-/* ---------------- library overlay & expansions ---------------- */
-const EXP_ACTIONS = [
-  ['dungeon', 'FOUND A NEW DUNGEON'],
-  ['monster', 'SPEAK A MONSTER'],
-  ['item', 'ENCHANT AN ITEM'],
-  ['ability', 'GRANT AN ABILITY'],
-];
-
-/* ---------------- the region map ---------------- *
- *
- * The world from above: the hill and its stairs, the town at the foot, and the
- * names the stories keep promising. Click a place to take the road there, if
- * you have found the way and are not already standing in it. */
-
-function openRegion() {
-  if (!game) return;
-  renderRegionMap(game);
-  overlayShow(els.regionOverlay);
-}
-
-function closeRegion() {
-  /* Hide the whole overlay, not just the card: the dark backdrop is a separate
-   * element, and leaving it up keeps the world both dimmed and click-dead. */
-  resumeOrHide();
-}
-
-/* A place's map glyph: a roof for a town, a cave for a sanctum, a flight of
- * steps for the stair that does not stop. */
-function regionGlyph(kind) {
-  if (kind === 'town') {
-    return '<svg viewBox="0 0 24 24"><path d="M3 12 12 4l9 8"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>';
-  }
-  if (kind === 'endless') {
-    return '<svg viewBox="0 0 24 24"><path d="M6 20h12M7.5 16h9M9 12h6M10.5 8h3M12 4v4"/></svg>';
-  }
-  if (kind === 'written') {
-    /* A quill: a place the Library wrote rather than the stories. */
-    return '<svg viewBox="0 0 24 24"><path d="M4 20c6-2 12-8 16-16-8 4-14 10-16 16Z"/><path d="M4 20c2-3 5-5 8-6"/></svg>';
-  }
-  return '<svg viewBox="0 0 24 24"><path d="M3 20 9 6l5 9 3-5 4 10Z"/></svg>';
-}
-
-/* Hills and trees, in the chart's own percent coordinates but drawn at a fixed
- * size so they do not smear when the map stretches. */
-const REGION_FEATURES = [
-  ['hill', 39, 41], ['hill', 43, 38], ['hill', 47, 41], ['hill', 43, 45],
-  ['hill', 40, 32], ['hill', 46, 31], ['hill', 52, 32],
-  ['tree', 22, 56], ['tree', 25, 60], ['tree', 19, 61], ['tree', 28, 64],
-  ['tree', 58, 60], ['tree', 62, 56], ['tree', 66, 61],
-  ['tree', 30, 32], ['tree', 70, 52],
-];
-function regionFeature(kind, x, y) {
-  const svg = kind === 'tree'
-    ? '<svg viewBox="0 0 16 24"><path d="M8 2 3 12h3L2 20h12l-4-8h3Z"/><path d="M8 20v3"/></svg>'
-    : '<svg viewBox="0 0 40 24"><path d="M2 22 12 4l8 18"/><path d="M16 22 26 8l12 14"/></svg>';
-  return '<span class="rg-feat rg-' + kind + '" style="left:' + x + '%;top:' + y + '%">' + svg + '</span>';
-}
-
-function renderRegionMap(g) {
-  const places = g.regionPlaces();
-  const lands = g.regionLandmarks();
-  const here = g.state.player.dungeonId;
-  const where = here === 'the-whetstone' ? 'the Whetstone' : ((g.dungeonById(here) || {}).name || 'down below');
-  const byId = Object.fromEntries(places.map((p) => [p.id, p]));
-  /* A landmark standing where a place already does is not inked twice. */
-  const onPlace = (l) => places.some((p) => Math.abs(p.x - l.x) < 4 && Math.abs(p.y - l.y) < 4);
-  const landLabels = lands.filter((l) => !onPlace(l)).map((l) =>
-    '<div class="rg-land" style="left:' + l.x + '%;top:' + l.y + '%">' + esc(l.name) + '</div>').join('');
-
-  /* The roads the company walks, drawn between the places they join. */
-  const whet = byId['the-whetstone'];
-  const far = byId['far-reach'] || lands.find((l) => /Far Reach/i.test(l.name));
-  const road = (whet && far)
-    ? '<path class="rg-road" d="M' + whet.x + ' ' + whet.y +
-      ' C' + (whet.x + 12) + ' ' + (whet.y - 5) + ' ' + (far.x - 14) + ' ' + (far.y + 3) + ' ' + far.x + ' ' + far.y + '"/>'
-    : '';
-  const track = whet
-    ? '<path class="rg-track" d="M' + whet.x + ' ' + whet.y + ' C' + (whet.x - 6) + ' ' + (whet.y - 8) + ' 40 58 36 54"/>'
-    : '';
-
-  const terr = '' +
-    '<svg class="rg-terrain" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' +
-      '<defs>' +
-        '<pattern id="rg-grid" width="8.333" height="8.333" patternUnits="userSpaceOnUse">' +
-          '<path d="M8.333 0H0V8.333" fill="none" stroke="rgba(216,176,74,.10)" stroke-width=".18"/>' +
-        '</pattern>' +
-      '</defs>' +
-      '<rect x="0" y="0" width="100" height="100" fill="url(#rg-grid)"/>' +
-      /* the sea the coast gives up, along the whole south */
-      '<path class="rg-sea" d="M0 100V82C11 78 21 86 32 82 44 77 53 85 65 82 77 79 89 86 100 81V100Z"/>' +
-      '<path class="rg-coast" d="M0 82C11 78 21 86 32 82 44 77 53 85 65 82 77 79 89 86 100 81"/>' +
-      '<path class="rg-river" d="M73 16C77 28 71 38 74 50 77 62 70 72 74 82"/>' +
-      track + road +
-    '</svg>';
-
-  const feats = REGION_FEATURES.map(([k, x, y]) => regionFeature(k, x, y)).join('');
-
-  const nodes = places.map((p) => {
-    const cls = 'region-node ' + p.kind + (p.here ? ' here' : '');
-    const lv = p.level ? 'lv ' + esc(p.level) : (p.kind === 'town' ? 'safe' : '');
-    return '<button class="' + cls + '" data-travel="' + esc(p.id) + '"' +
-      ' style="left:' + p.x + '%;top:' + p.y + '%"' + (p.here ? ' disabled' : '') +
-      ' title="' + esc((p.note || '') + (p.level ? ' \u2014 for ' + p.level : '')) + '">' +
-      '<span class="pin">' + regionGlyph(p.kind) + '</span>' +
-      '<span class="nm">' + esc(p.name) + '</span>' +
-      '<span class="lv">' + lv + '</span>' +
-      '<span class="you">' + (p.here ? 'you are here' : '') + '</span>' +
-    '</button>';
-  }).join('');
-
-  els.regionMap.innerHTML = terr + feats + landLabels + nodes +
-    '<div class="rg-compass" aria-hidden="true">' +
-      '<svg viewBox="0 0 64 64">' +
-        '<circle cx="32" cy="32" r="24"/><circle cx="32" cy="32" r="17"/>' +
-        '<path class="rg-n" d="M32 4 37 32 32 60 27 32Z"/>' +
-        '<path class="rg-e" d="M4 32 32 27 60 32 32 37Z"/>' +
-        '<text x="32" y="14">N</text>' +
-      '</svg>' +
-    '</div>' +
-    '<div class="rg-cartouche">The Hill &amp; the Reach</div>' +
-    '<div class="rg-scale"><i></i>ten leagues</div>';
-
-  if (els.regionSub) {
-    els.regionSub.textContent = 'You are in ' + where + '. Click a name to take the road there; the rest wait to be found.';
-  }
-}
-
-function openLibrary(openTheOracle) {
-  els.libResult.innerHTML = '';
-  els.libActions.innerHTML = EXP_ACTIONS.map(([a, label]) =>
-    '<button data-act="' + a + '">' + label + '</button>').join('');
-  paintOracle();
-  overlayShow(els.libOverlay);
-  /* Arriving with nothing bound, the fold opens itself: the settings ARE the
-   * errand, and a collapsed <details> is one more thing to find. */
-  if (openTheOracle && els.oraclePanel) els.oraclePanel.open = true;
-  /* Ask again on the way in: the oracle may have been bound from a different
-   * tab, or the server restarted since boot. */
-  refreshOracle();
-}
-
-/* ---------------- the oracle ---------------- *
- *
- * The panel used to be one line of text telling you to set an environment
- * variable and restart, above four buttons that would fail if you had not.
- * Everything it needs is here now, and nothing it changes needs a restart.
- */
-
-/* What the server last told us. `null` means we have not managed to ask.
- * `serverReachable` is set false only when the ask itself failed — which is the
- * difference between a bound Oracle and the static build that has no server. */
-let oracle = null;
-let serverReachable = null;
-
-/* The Oracle is the server's job. With no server to ask, disable the controls
- * rather than let someone type a key that cannot possibly work. */
-function disableOracleControls(off) {
-  for (const el of [els.oracleProvider, els.oracleBase, els.oracleModel, els.oracleKey,
-    els.btnOracleSave, els.btnOracleTest, els.btnOracleModels, els.btnOracleForget]) {
-    if (el) el.disabled = !!off;
-  }
-}
-
-function fillProviderMenu() {
-  if (els.oracleProvider.options.length) return;
-  els.oracleProvider.innerHTML = PROVIDERS.map((p) =>
-    '<option value="' + p.id + '">' + esc(p.label) + '</option>').join('');
-}
-
-/* Picking a provider fills in its endpoint and a model to start from, but only
- * over fields the player has not already made their own — retyping the model
- * every time you glance at the menu would be its own small hell. */
-function onProviderPicked() {
-  const p = providerById(els.oracleProvider.value);
-  if (!p) return;
-  const prev = oracle && oracle.current;
-  const sameAsBound = prev && prev.provider === p.id;
-  els.oracleBase.value = sameAsBound ? prev.baseUrl : p.baseUrl;
-  els.oracleModel.value = sameAsBound ? prev.model : (p.models[0] || '');
-  paintProviderHints(p, sameAsBound ? prev : null);
-}
-
-function paintProviderHints(p, current) {
-  els.oracleModels.innerHTML = (p.models || []).map((m) =>
-    '<option value="' + esc(m) + '"></option>').join('');
-  const needsKey = p.keyRequired !== false;
-  els.oracleKey.disabled = !needsKey;
-  els.oracleKey.placeholder = !needsKey
-    ? 'not needed'
-    : (current && current.hasKey ? 'kept (' + current.keyTail + ') — type to replace' : 'paste your key');
-  els.oracleBase.readOnly = false;
-  note(p.keyHint ? 'Keys: ' + p.keyHint : '', '');
-}
-
-function note(text, kind) {
-  els.oracleNote.textContent = text || '';
-  els.oracleNote.className = 'tiny' + (kind ? ' ' + kind : '');
-}
-
-/* One sentence in the summary line, because that is all you see when the panel
- * is folded away — and folded away is where it lives once it works. */
-/* WHEN AN ORACLE IS BOUND, the cast stop reading from the wall and answer in
- * character, through the server. With none, the written lines in npc.js are
- * all that answer. */
-function syncDialogueAdapter() {
-  if (!oracle || !oracle.ready) { dialogue.setAdapter(null); return; }
-  dialogue.setAdapter(async ({ npc, history, input }) => {
-    const g = game;
-    const p = g && g.state && g.state.player;
-    let standing = 'a stranger';
-    let where = '';
-    if (g && p) {
-      if (npc.faction && g.standing && g.standingRank) standing = g.standingRank(npc.faction);
-      const d = g.dungeonById ? g.dungeonById(p.dungeonId) : null;
-      where = d ? (d.name + ' · floor ' + ((p.floorIdx || 0) + 1)) : (g.inTown && g.inTown() ? 'the Whetstone' : '');
-    }
-    const res = await fetch('/api/dialogue', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      /* Send the person too, not just their id: the town's residents are not in
-       * the lore the server holds (they are built in mapgen), so an id-only
-       * lookup 404s them straight back to their written lines. */
-      body: JSON.stringify({
-        npcId: npc.id,
-        npc: { id: npc.id, name: npc.name, title: npc.title, intro: npc.intro, topics: npc.topics, faction: npc.faction },
-        history, input, standing, where,
-      }),
-    });
-    if (!res.ok) throw new Error('the oracle is silent');
-    const data = await res.json();
-    if (!data || !data.reply) throw new Error('no answer');
-    return data.reply;
-  });
-}
-
-function paintOracle() {
-  syncDialogueAdapter();
-  fillProviderMenu();
-  const cur = oracle && oracle.current;
-  if (!cur) {
-    /* No /api/oracle to ask. On the static browser build (GitHub Pages) there
-     * is no server at all, so say that plainly rather than inviting a key that
-     * cannot work — a bound Oracle is the one thing the browser link lacks. */
-    els.libStatus.textContent = serverReachable === false
-      ? 'offline in this build — no local server here'
-      : 'not reachable — is the server running?';
-    els.libStatus.className = 'lib-status unbound';
-    note(serverReachable === false
-      ? 'The Oracle needs the little local server, which the browser build does not have. Play from the download bundle or the desktop app to bind one — the game is complete without it.'
-      : 'Waiting on the local server. If you bound an Oracle it may just be starting; press TEST IT once it answers.', serverReachable === false ? 'warn' : '');
-    disableOracleControls(true);
-    setExpandEnabled(false);
-    return;
-  }
-  disableOracleControls(false);
-  els.oracleProvider.value = cur.provider;
-  els.oracleBase.value = cur.baseUrl;
-  els.oracleModel.value = cur.model;
-  els.oracleKey.value = '';
-  paintProviderHints(providerById(cur.provider) || PROVIDERS[0], cur);
-
-  const ready = oracle.ready;
-  const from = cur.source === 'environment' ? ' · from the environment' : '';
-  els.libStatus.textContent = ready
-    ? cur.label + ' · ' + cur.model + from
-    : (cur.keyRequired && !cur.hasKey ? 'no key yet — bind one to wake it' : 'not bound yet');
-  els.libStatus.className = 'lib-status ' + (ready ? 'bound' : 'unbound');
-  els.oraclePanel.open = !ready;
-  setExpandEnabled(ready);
-}
-
-function setExpandEnabled(on) {
-  els.libActions.querySelectorAll('button').forEach((b) => { b.disabled = !on; });
-  els.libFocus.disabled = !on;
-  els.libSource.disabled = !on;
-}
-
-/* A request to the local server with a deadline. boot() waits on two of
- * these before it wires a single button, and a server that accepted the
- * connection and never answered left the title screen dead for good. On
- * GitHub Pages there is no server at all, which answers fast (a 404); this is
- * for the one that hangs. */
-function fetchWithin(url, opts = {}, ms = 4000) {
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), ms);
-  return fetch(url, { ...opts, signal: ctl.signal }).finally(() => clearTimeout(timer));
-}
-
-async function refreshOracle() {
-  try {
-    const res = await fetchWithin('/api/oracle', { headers: { 'Content-Type': 'application/json' } });
-    serverReachable = res.ok;
-    oracle = res.ok ? await res.json() : null;
-  } catch {
-    serverReachable = false;
-    oracle = null;
-  }
-  paintOracle();
-}
-
-async function postOracle(path, body) {
-  const res = await fetch(path, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body || {}),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || res.statusText || 'the Library refused that');
-  return data;
-}
-
-async function bindOracle() {
-  note('binding…', '');
-  try {
-    oracle = await postOracle('/api/oracle', {
-      provider: els.oracleProvider.value,
-      model: els.oracleModel.value.trim(),
-      baseUrl: els.oracleBase.value.trim(),
-      apiKey: els.oracleKey.value,
-    });
-    paintOracle();
-    note('Bound. Test it, or commission a work.', 'good');
-  } catch (e) {
-    note(e.message || String(e), 'bad');
-  }
-}
-
-/* BIND only writes down what you typed; TEST is the one that finds out whether
- * the key is real, the model name exists and the local server is running. */
-async function testOracle() {
-  note('asking…', '');
-  try {
-    const data = await postOracle('/api/oracle/test', {});
-    if (data.ok) note('It answers: "' + String(data.reply || '').slice(0, 60) + '"', 'good');
-    else note(data.error || 'no answer', 'bad');
-  } catch (e) {
-    note(e.message || String(e), 'bad');
-  }
-}
-
-/* ASK THE ENDPOINT WHAT IT SERVES.
- *
- * Binding a hosted provider is a menu choice. Binding a box on your own
- * network is not: nobody remembers the exact id a local server files a model
- * under, and one character wrong reads as a dead endpoint rather than as a
- * typo. So type the host, press this, and pick the model off the machine's
- * own list — the answers land in the MODEL field's suggestions, and if there
- * is only one it is filled in for you.
- *
- * Sent from the form rather than from what is bound, so it works BEFORE you
- * commit to anything. It costs no tokens; it is a listing, not a call. */
-async function askWhatItServes() {
-  note('asking the endpoint…', '');
-  try {
-    const data = await postOracle('/api/oracle/models', {
-      provider: els.oracleProvider.value,
-      model: els.oracleModel.value.trim(),
-      baseUrl: els.oracleBase.value.trim(),
-      apiKey: els.oracleKey.value,
-    });
-    if (!data.ok) { note(data.error || 'the endpoint did not answer', 'bad'); return; }
-    const models = data.models || [];
-    els.oracleModels.innerHTML = models.map((m) =>
-      '<option value="' + esc(m) + '"></option>').join('');
-    /* A machine serving exactly one model does not need you to choose. */
-    if (models.length === 1) els.oracleModel.value = models[0];
-    else if (!models.includes(els.oracleModel.value.trim())) els.oracleModel.value = '';
-    note(models.length === 1
-      ? 'It serves ' + models[0] + ' — filled in for you.'
-      : 'It serves ' + models.length + ' models: open the MODEL field and pick one.', 'good');
-  } catch (e) {
-    note(e.message || String(e), 'bad');
-  }
-}
-
-async function forgetOracle() {
-  note('forgetting…', '');
-  try {
-    oracle = await postOracle('/api/oracle', { reset: true });
-    paintOracle();
-    note('Forgotten. Back to whatever the environment says.', '');
-  } catch (e) {
-    note(e.message || String(e), 'bad');
-  }
-}
-
-/* installExpansion lives in registry.js, so the robot delver folds a Library
- * file through the very same code; this only says what level the company is
- * at, which caps the gate a written sanctum opens at. */
-function installExpansion(exp) {
-  return installInto(registry, exp, { companyLevel: game ? game.companyLevel() : undefined });
-}
-
-async function fetchExpansions() {
-  try {
-    const res = await fetchWithin('/api/expansions', { headers: { 'Content-Type': 'application/json' } });
-    if (!res.ok) return;
-    const list = await res.json();
-    let changed = false;
-    for (const e of list) changed = installExpansion(e) || changed;
-    if (changed) persistRegistry();
-  } catch (e) { /* offline */ }
-}
-
-/* Where a freshly written dungeon's mouth is, and what it asks of you — said
- * at the moment it is certified, so nobody commissions a sanctum and is left
- * to discover the gate on their own. */
-function dungeonGateNote(d) {
-  if (!d || !game) return '';
-  const reqs = d.requires || d.unlockAfter;
-  const list = Array.isArray(reqs) ? reqs : (reqs ? [reqs] : []);
-  const unmet = list.filter((r) => !game.isDungeonCleared(r));
-  if (unmet.length) {
-    const names = unmet.map((r) => (game.dungeonById(r) || {}).name || r).join(' and ');
-    return 'Its mouth will open in the Whetstone’s east field once ' + names + ' is conquered.';
-  }
-  let note = 'Its mouth stands in the Whetstone’s east field';
-  const band = game.levelBand ? game.levelBand(d) : '';
-  if (band) {
-    note += ', cut for a company of ' + game.levelLabel(d);
-    if (game.companyLevel() < (d.minLevel || 0)) note += ' — too deep for you yet';
-  }
-  return note + '.';
-}
-
-async function doExpand(action) {
-  els.libResult.innerHTML = '<div class="lib-status">The quills are scraping…</div>';
-  const focus = (els.libFocus.value || '').trim();
-  const source = (els.libSource.value || '').trim();
-  try {
-    const p = game && game.state.player;
-    const bodyContext = { focus };
-    if (source) bodyContext.source = source;
-    /* THE WORLD IT IS WRITING INTO. Built from the lore itself rather than
-     * from a copy of it, so a briefing cannot go stale when the writing
-     * grows — and sent every time, because the register is the part a model
-     * gets wrong first. */
-    /* A written sanctum may not be gentler than the last thing the company
-     * cleared — the model does not know what that was, so the floor is sent
-     * rather than asked for. */
-    if (game) {
-      const cleared = game.availableDungeons().filter((d) => d && game.isDungeonCleared(d.id));
-      bodyContext.minThreat = cleared.reduce((n, d) => Math.max(n, (d.threat || 0) + 2), 0);
-    }
-    bodyContext.lore = loreBriefing({
-      dungeons: game ? game.availableDungeons().map((x) => x && x.name).filter(Boolean) : [],
-      places: game ? game.regionPlaces().filter((p) => p.kind === 'town').map((p) => p.name) : [],
-    });
-    /* Tell the oracle who is asking, so what it writes is worth meeting. */
-    if (p) {
-      bodyContext.depth = p.level;
-      if (action === 'ability') bodyContext.cls = p.cls;
-      const d = game.dungeonById(p.dungeonId);
-      if (d && d.theme) bodyContext.theme = d.theme;
-      bodyContext.existing = game.availableDungeons().map((x) => x && x.name).filter(Boolean).join(', ');
-    }
-    const res = await fetch('/api/expand', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, context: bodyContext }),
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      els.libResult.innerHTML = '<div class="lib-status" style="color:var(--red)">The oracle is silent: ' + esc(data.error || res.statusText || 'unknown error') + '</div>' +
-        (res.status === 503 ? '<p class="tiny">Open THE ORACLE above and bind a provider — no restart needed.</p>' : '');
-      if (res.status === 503) { els.oraclePanel.open = true; refreshOracle(); }
-      return;
-    }
-    const exp = data.expansion;
-    const installedId = installExpansion(exp);
-    if (installedId) {
-      persistRegistry();
-      /* Into the character's own record too, so the next CONTINUE carries it
-       * even if the server file is ever cleared. */
-      saveGame();
-      logLine('The Library certifies a new work: ' + (exp.name || exp.type || 'a binding'), 'good');
-      const dung = exp.type === 'dungeon'
-        ? (registry.dungeons || []).find((x) => x.id === (typeof installedId === 'string' ? installedId : exp.id))
-        : null;
-      const gate = dung ? dungeonGateNote(dung) : '';
-      els.libResult.innerHTML = '<div class="expansion-card"><b>' + esc(exp.name || 'New ' + (exp.type || 'content')) + '</b>' +
-        '<p class="flavor">' + esc(exp.flavor || exp.description || '') + '</p>' +
-        (gate ? '<p class="tiny">' + esc(gate) + '</p>' : '') + '</div>';
-      if (exp.type === 'dungeon') {
-        logLine('A dungeon unfolds on the map: ' + (dung ? dung.name : exp.name) + '. ' + gate, 'gold');
-        /* A mouth is only ever laid when the town floor is built, so a sanctum
-         * commissioned while standing in the Whetstone used to stay invisible
-         * until the next climb down and back up. Rebuild the field now and the
-         * mouth is there when the Library closes. */
-        if (game && game.inTown && game.inTown()) game.loadTown('keep');
-      }
-    } else {
-      els.libResult.innerHTML = '<div class="lib-status">The worked page is blank.</div>';
-    }
-    if (game) { renderCodex(game); renderLibrary(game); if (currentTab === 'gear') renderGear(game); }
-  } catch (e) {
-    els.libResult.innerHTML = '<div class="lib-status" style="color:var(--red)">Scribes fumbled: ' + esc(e.message || e) + '</div>';
-  }
 }
 
 /* ---------------- boot & init ---------------- */

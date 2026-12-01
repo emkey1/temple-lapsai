@@ -485,6 +485,8 @@ public/js/
   route.js          Where a click walks the company, and where a member can stand to strike
   main.js           UI controller: HUD, panels, keyboard and mouse, save/load, the flow of a game
   render.js         The renderer: the sprite bridge, the classic map and the isometric scene
+  library.js        The Black Library's panel: binding an oracle, commissioning, installing what was written
+  region.js         The region chart (M) and the roads it takes
 data/expansions.json  Persisted generated content (server-side; created on demand, git-ignored)
 ```
 
