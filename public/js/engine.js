@@ -1490,7 +1490,7 @@ export class Game {
        * blessing, with the enchantment run the other way. The rng draws are in
        * the old order (next, then chance) so seeded floors do not reshuffle. */
       if (rng.chance(0.15)) applyCurse(it, mag);
-      else applyMagic(it, mag);
+      else applyMagic(it, mag, rng);
     }
     return it;
   }
