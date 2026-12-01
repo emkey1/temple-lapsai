@@ -9,15 +9,10 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from './helpers.mjs';
+import { newGame, quietFloor } from './helpers.mjs';
 import { makePlayer, initialStats } from '../public/js/engine.js';
 
-function rig(seed = 'r') {
-  const g = newGame(seed, 'fighter');
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 'r') => quietFloor(seed);
 
 /* A beast that always swings and never kills, so blows are countable. */
 function pest(g, p) {

@@ -8,7 +8,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from './helpers.mjs';
+import { newGame, quietFloor } from './helpers.mjs';
 import { getItemTemplate, XP_FOR_LEVEL, skillDetail } from '../public/js/base.js';
 import { deepItem, applyMagic, applyCurse } from '../public/js/dice.js';
 import { PACK_LIMIT, makePlayer, initialStats, linkPurse } from '../public/js/engine.js';
@@ -21,13 +21,7 @@ import {
   haggleNote,
 } from '../public/js/town.js';
 
-function rig(seed = 't', gold = 500) {
-  const g = newGame(seed, 'fighter');
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  g.state.player.gold = gold;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 't', gold = 500) => quietFloor(seed, 'fighter', gold);
 
 /* ---- the shop ---- */
 

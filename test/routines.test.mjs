@@ -10,17 +10,12 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from './helpers.mjs';
+import { newGame, quietFloor } from './helpers.mjs';
 import { makePlayer, initialStats } from '../public/js/engine.js';
 import { getMonster, MONSTERS } from '../public/js/base.js';
 import { validateMonster } from '../lib/expansion.js';
 
-function rig(seed = 'rt') {
-  const g = newGame(seed, 'fighter');
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 'rt') => quietFloor(seed);
 
 /* A routine beast with flat 1-point dice, so arithmetic is exact. */
 function clawer(g, x, y, over = {}) {

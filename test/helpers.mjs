@@ -73,3 +73,54 @@ export function floorOf(dungeonId, floorIdx, seed) {
   g.loadFloor(floorIdx);
   return { g, floor: g.currentFloor };
 }
+
+/* A company of one (a fighter unless told otherwise) on the Temple's first
+ * floor with every monster cleared away — the quiet room most rule tests
+ * start from. Seven files each kept a copy of this; they differed only in
+ * the seed, which picks the floor, so every caller still names its own. */
+export function quietFloor(seed, cls = 'fighter', gold) {
+  const g = newGame(seed, cls);
+  g.loadFloor(0);
+  g.currentFloor.monsters.length = 0;
+  if (gold !== undefined) g.state.player.gold = gold;
+  return { g, p: g.state.player };
+}
+
+/* A walled room with the leader at (10,10), everything seen and in sight,
+ * and nothing in it: walls everywhere, floor inside the box. `tiles` sets
+ * single tiles ("x,y": T.WATER, …) after the room is cut. */
+export function openArena(g, { x0 = 5, y0 = 5, x1 = 30, y1 = 18, up = { x: 8, y: 10 }, tiles = {} } = {}) {
+  const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) grid[y][x] = T.FLOOR;
+  for (const [k, v] of Object.entries(tiles)) {
+    const [x, y] = k.split(',').map(Number);
+    grid[y][x] = v;
+  }
+  g.currentFloor = {
+    w: W, h: H, tiles: grid, rooms: [], monsters: [], items: [], npcs: [],
+    up, down: null, altar: null, cache: null, isLast: false, den: null,
+  };
+  g.seen = Array.from({ length: H }, () => Array(W).fill(true));
+  g.vis = Array.from({ length: H }, () => Array(W).fill(true));
+  g.state.player.x = 10;
+  g.state.player.y = 10;
+  return g.currentFloor;
+}
+
+/* A plain monster for rule tests, awake and aggro: 40 hit points, a 1d4
+ * bite, nothing special. `preset` changes the defaults for a whole file (a
+ * name, a to-hit, an aggro range); `over` changes this one beast, and
+ * `over.t` its card. */
+export function testBeast(x, y, over = {}, preset = {}) {
+  const P = { name: 'Beast', hp: 40, toHit: 0, aggroRange: 30, ...preset };
+  const t = {
+    id: 't', name: P.name, glyph: 'B', color: 'red', tier: 1, hpMax: P.hp, ac: 10,
+    toHit: P.toHit, damage: { dice: 1, sides: 4, bonus: 0 }, xp: 5, goldMin: 0, goldMax: 0,
+    props: [], speed: 1, aggroRange: P.aggroRange, ...(over.t || {}),
+  };
+  return {
+    t, x, y, hp: over.hp ?? P.hp, maxhp: P.hp, boss: false, aggro: true, acted: false,
+    toHit: P.toHit, dmg: { dice: 1, sides: 4, bonus: 0 }, xp: 5, goldMin: 0, goldMax: 0,
+    idx: x * 100 + y, ...over,
+  };
+}

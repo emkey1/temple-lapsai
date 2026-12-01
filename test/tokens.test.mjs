@@ -8,16 +8,11 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from './helpers.mjs';
+import { newGame, quietFloor } from './helpers.mjs';
 import { makePlayer, initialStats } from '../public/js/engine.js';
 import { T, W, H } from '../public/js/mapgen.js';
 
-function rig(seed = 'tk') {
-  const g = newGame(seed, 'fighter');
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 'tk') => quietFloor(seed);
 
 function recruit(g, name = 'Second', cls = 'thief') {
   const a = g.state.party.members[0];
