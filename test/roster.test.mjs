@@ -13,7 +13,7 @@ import {
   LEDGER_KEY, LEGACY_SLOT, slotKey, newCharId, summarise,
   readLedger, writeLedger, rememberCharacter, readCharacter, forgetCharacter,
   markFallen, pickLast, playable, adoptLegacySave, planImport,
-  ACCOUNTS_KEY, readAccounts, recordAccount,
+  ACCOUNTS_KEY, readAccounts, recordAccount, openStore, storeKeys,
 } from '../public/js/roster.js';
 
 /* localStorage, near enough: string in, string out, and it can be made to
@@ -288,4 +288,50 @@ test('an imported file keeps its own id when nothing holds it, and junk is refus
   /* A file that is not a save at all — a bare payload, a truncated one, prose. */
   assert.equal(planImport(store, { hello: 'world' }, 1, 0.1), null);
   assert.equal(planImport(store, { character: { id: 'x' } }, 1, 0.1), null, 'a record with no state was accepted');
+});
+
+/* ---- a store that takes the small write and refuses the big one ---- */
+
+/* The real failure: a full quota refuses the big record and accepts the
+ * small index. The test above refuses everything, which is why it passed. */
+function tightStore(limit) {
+  const s = fakeStore();
+  const set = s.setItem.bind(s);
+  s.setItem = (k, v) => {
+    if (String(v).length > limit) throw new Error('QuotaExceededError');
+    return set(k, v);
+  };
+  return s;
+}
+
+test('a record that does not fit leaves the ledger telling the truth', () => {
+  const store = tightStore(400);
+  const small = { state: { party: { members: [] } }, note: 'x' };
+  assert.ok(rememberCharacter(store, 'c1', small, { name: 'Marlyle', level: 1 }, 1000));
+  const big = { state: { party: { members: [] } }, pad: 'y'.repeat(2000) };
+  assert.equal(rememberCharacter(store, 'c1', big, { name: 'Marlyle', level: 5 }, 9000), null, 'a refused save reported success');
+  const entry = readLedger(store).chars.find((c) => c.id === 'c1');
+  assert.equal(entry.level, 1, 'the ledger claims a level the record never stored');
+  assert.equal(entry.savedAt, 1000, 'the ledger says "saved just now" over a stale record');
+});
+
+test('the old single save is not cleared until its copy is safely written', () => {
+  const big = { saved: 5, state: { player: { name: 'Elder', cls: 'fighter', level: 3 } }, pad: 'z'.repeat(2000) };
+  const store = tightStore(400);
+  store.map.set(LEGACY_SLOT, JSON.stringify(big));
+  assert.equal(adoptLegacySave(store, 'c1', null, 0), null, 'adoption reported success');
+  assert.ok(store.getItem(LEGACY_SLOT), 'the only copy of the old character was deleted');
+});
+
+test('a browser that refuses storage outright still gets a store', () => {
+  const s = openStore(() => { throw new Error('SecurityError'); });
+  assert.equal(s.persistent, false);
+  s.setItem('k', 'v');
+  assert.equal(s.getItem('k'), 'v');
+  assert.deepEqual(storeKeys(s), ['k']);
+  /* A store that merely cannot be written to is still the real one: it holds
+   * every save already made. */
+  const full = fakeStore({ a: '1' });
+  full.full = true;
+  assert.equal(openStore(() => full), full);
 });
