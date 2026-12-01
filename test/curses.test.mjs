@@ -14,19 +14,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from './helpers.mjs';
+import { newGame, quietFloor } from './helpers.mjs';
 import { getItemTemplate } from '../public/js/base.js';
 import { deepItem, applyMagic, applyCurse } from '../public/js/dice.js';
 import { itemDescription } from '../public/js/describe.js';
 import { validateItem } from '../lib/expansion.js';
 import { RNG } from '../public/js/rng.js';
 
-function rig(seed = 'c', cls = 'fighter') {
-  const g = newGame(seed, cls);
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 'c', cls = 'fighter') => quietFloor(seed, cls);
 
 const cursedSword = (level = 2) => applyCurse(deepItem(getItemTemplate('broadsword')), level);
 

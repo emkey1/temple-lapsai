@@ -7,38 +7,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { T, W, H } from '../public/js/mapgen.js';
 import { dist1 } from '../public/js/dice.js';
-import { newGame, legacyShape } from './helpers.mjs';
+import { newGame, legacyShape, openArena, testBeast } from './helpers.mjs';
 
-function arena(g, tiles = {}) {
-  const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
-  for (let y = 5; y < 18; y++) for (let x = 5; x < 30; x++) grid[y][x] = T.FLOOR;
-  for (const [k, v] of Object.entries(tiles)) {
-    const [x, y] = k.split(',').map(Number);
-    grid[y][x] = v;
-  }
-  g.currentFloor = {
-    w: W, h: H, tiles: grid, rooms: [], monsters: [], items: [], npcs: [],
-    up: { x: 8, y: 10 }, down: null, altar: null, isLast: false, den: null,
-  };
-  g.seen = Array.from({ length: H }, () => Array(W).fill(true));
-  g.vis = Array.from({ length: H }, () => Array(W).fill(true));
-  g.state.player.x = 10;
-  g.state.player.y = 10;
-  return g.currentFloor;
-}
+const arena = (g, tiles = {}) => openArena(g, { tiles });
 
-function beast(x, y, over = {}) {
-  const t = {
-    id: 't', name: 'Test Beast', glyph: 'B', color: 'red', tier: 1, hpMax: 40,
-    ac: 10, toHit: 40, damage: { dice: 1, sides: 4, bonus: 0 }, xp: 5,
-    goldMin: 0, goldMax: 0, props: [], speed: 1, aggroRange: 20, ...(over.t || {}),
-  };
-  return {
-    t, x, y, hp: over.hp ?? 40, maxhp: 40, boss: false, aggro: true, acted: false,
-    toHit: 40, dmg: { dice: 1, sides: 4, bonus: 0 }, xp: 5, goldMin: 0, goldMax: 0,
-    idx: x * 100 + y, ...over,
-  };
-}
+const beast = (x, y, over = {}) => testBeast(x, y, over, { name: 'Test Beast', toHit: 40, aggroRange: 20 });
 
 /* ---- Potion of Titan's Grip ---- */
 

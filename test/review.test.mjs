@@ -8,34 +8,11 @@ import { T, W, H } from '../public/js/mapgen.js';
 import { dist1, dist8 } from '../public/js/dice.js';
 import { CLASSES, DUNGEONS } from '../public/js/base.js';
 import { RNG } from '../public/js/rng.js';
-import { newGame, floorOf } from './helpers.mjs';
+import { newGame, floorOf, openArena, testBeast } from './helpers.mjs';
 
-function arena(g) {
-  const grid = Array.from({ length: H }, () => Array(W).fill(T.WALL));
-  for (let y = 5; y < 18; y++) for (let x = 5; x < 30; x++) grid[y][x] = T.FLOOR;
-  g.currentFloor = {
-    w: W, h: H, tiles: grid, rooms: [], monsters: [], items: [], npcs: [],
-    up: { x: 8, y: 10 }, down: null, altar: null, isLast: false, den: null,
-  };
-  g.seen = Array.from({ length: H }, () => Array(W).fill(true));
-  g.vis = Array.from({ length: H }, () => Array(W).fill(true));
-  g.state.player.x = 10;
-  g.state.player.y = 10;
-  return g.currentFloor;
-}
+const arena = (g) => openArena(g);
 
-function beast(x, y, over = {}) {
-  const t = {
-    id: 't', name: 'Beast', glyph: 'B', color: 'red', tier: 1, hpMax: 40, ac: 10,
-    toHit: 0, damage: { dice: 1, sides: 4, bonus: 0 }, xp: 5, goldMin: 0, goldMax: 0,
-    props: [], speed: 1, aggroRange: 30, ...(over.t || {}),
-  };
-  return {
-    t, x, y, hp: over.hp ?? 40, maxhp: 40, boss: false, aggro: true, acted: false,
-    toHit: over.toHit ?? 0, dmg: { dice: 1, sides: 4, bonus: 0 }, xp: 5,
-    goldMin: 0, goldMax: 0, idx: x * 100 + y, ...over,
-  };
-}
+const beast = (x, y, over = {}) => testBeast(x, y, over);
 
 /* ---- combat maths ---- */
 

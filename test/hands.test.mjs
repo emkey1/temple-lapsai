@@ -7,19 +7,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, savedPlayer } from './helpers.mjs';
+import { newGame, savedPlayer, quietFloor } from './helpers.mjs';
 import { getItemTemplate } from '../public/js/base.js';
 import { deepItem } from '../public/js/dice.js';
 import { itemDescription } from '../public/js/describe.js';
 import { validateItem } from '../lib/expansion.js';
 import { PACK_LIMIT } from '../public/js/engine.js';
 
-function rig(seed = 'h') {
-  const g = newGame(seed, 'fighter');
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 'h') => quietFloor(seed);
 
 const sword2h = () => deepItem(getItemTemplate('two-handed-sword'));
 const shield = (id = 'tower-shield') => deepItem(getItemTemplate(id));

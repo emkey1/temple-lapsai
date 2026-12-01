@@ -11,19 +11,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame } from './helpers.mjs';
+import { newGame, quietFloor } from './helpers.mjs';
 import { makePlayer, initialStats, PACK_LIMIT } from '../public/js/engine.js';
 import { T } from '../public/js/mapgen.js';
 import { QUESTS, questById, questsFrom, objectiveText } from '../public/js/quests.js';
 import { getItemTemplate } from '../public/js/base.js';
 import { deepItem } from '../public/js/dice.js';
 
-function rig(seed = 'q') {
-  const g = newGame(seed, 'fighter');
-  g.loadFloor(0);
-  g.currentFloor.monsters.length = 0;
-  return { g, p: g.state.player };
-}
+const rig = (seed = 'q') => quietFloor(seed);
 
 test('every quest names a giver who exists, and an objective the engine can read', async () => {
   const { WORLD } = await import('../public/js/world.js');
