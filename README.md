@@ -469,7 +469,9 @@ public/js/
   sprites.js        Creature-sheet manifest and procedural tokens
   town.js           Town services and prices
   roster.js         The adventurer ledger and the Hall of Accounts
-  engine.js         Game state machine: movement, combat, inventory, abilities, save
+  engine.js         Game state machine: movement, combat, inventory, abilities
+  party.js          The company on the state: the reins accessor, the colours, the one purse
+  saveload.js       Save, load, the load-time repairs and the numbered save migrations
   main.js           UI controller: canvas renderer, HUD, panels, keyboard, save/load, library
 data/expansions.json  Persisted generated content (server-side; created on demand, git-ignored)
 ```
