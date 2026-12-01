@@ -279,3 +279,24 @@ test('the map is a road, not a way out of a fight', () => {
   assert.ok(g.travelTo('the-whetstone'), 'the road stayed shut once the fight was over');
   assert.equal(g.inTown(), true);
 });
+
+test('every way down has a mouth in one town or the other, past a dozen written ones', async () => {
+  /* The Whetstone's field holds twelve; the thirteenth written sanctum got
+   * no mouth anywhere, and the Reach — "any other way down" — only ever
+   * took the drowned quarter. */
+  const { generateTownFloor, generateReachFloor, T } = await import('../public/js/mapgen.js');
+  const dungeons = [{ id: 'temple', name: 'Temple' }, { id: 'drowned', name: 'Drowned' }];
+  for (let i = 0; i < 18; i++) dungeons.push({ id: 'exp-w' + i, name: 'Written ' + i });
+  const town = generateTownFloor(dungeons);
+  const reach = generateReachFloor(dungeons);
+  const opened = new Set([...town.mouths, ...reach.mouths].map((m) => m.dungeonId));
+  for (const d of dungeons) assert.ok(opened.has(d.id), d.id + ' has no mouth in either town');
+  for (const f of [town, reach]) {
+    const at = new Set();
+    for (const m of f.mouths) {
+      assert.equal(f.tiles[m.y][m.x], T.DOWN, 'a mouth is not a stair');
+      assert.ok(!at.has(m.x + ',' + m.y), 'two mouths on one tile');
+      at.add(m.x + ',' + m.y);
+    }
+  }
+});
