@@ -483,7 +483,8 @@ public/js/
   gear.js           Using, wearing and handing over what the company carries; the belt; the purse
   floormemo.js      What the company changed on each floor, kept so it regenerates as they left it
   route.js          Where a click walks the company, and where a member can stand to strike
-  main.js           UI controller: canvas renderer, HUD, panels, keyboard, save/load, library
+  main.js           UI controller: HUD, panels, keyboard and mouse, save/load, the flow of a game
+  render.js         The renderer: the sprite bridge, the classic map and the isometric scene
 data/expansions.json  Persisted generated content (server-side; created on demand, git-ignored)
 ```
 

@@ -40,7 +40,23 @@ function exportsOf(file, seen = new Set()) {
   let src = '';
   try { src = readFileSync(file, 'utf8'); } catch { return names; }
   src = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-  for (const m of src.matchAll(/\bexport\s+(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+  for (const m of src.matchAll(/\bexport\s+(?:async\s+)?(?:function\*?|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1]);
+  /* `export let a = 0, b = 0;` exports both, so read the whole declaration
+   * list — splitting on the commas that are not inside brackets. */
+  for (const m of src.matchAll(/\bexport\s+(?:const|let|var)\s+([^;]+)/g)) {
+    let depth = 0, part = '';
+    const parts = [];
+    for (const ch of m[1]) {
+      if ('([{'.includes(ch)) depth++;
+      else if (')]}'.includes(ch)) depth--;
+      if (ch === ',' && depth === 0) { parts.push(part); part = ''; } else part += ch;
+    }
+    parts.push(part);
+    for (const p of parts) {
+      const id = p.trim().match(/^([A-Za-z_$][\w$]*)/);
+      if (id) names.add(id[1]);
+    }
+  }
   for (const m of src.matchAll(/\bexport\s+default\b/g)) names.add('default');
   for (const m of src.matchAll(/\bexport\s*\{([^}]*)\}/g)) {
     for (const part of m[1].split(',')) {
