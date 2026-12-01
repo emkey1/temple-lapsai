@@ -8,16 +8,17 @@
 
 import { app, BrowserWindow } from 'electron';
 import { spawn } from 'node:child_process';
-import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { pickPort, waitForOurServer } from './port.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const PORT = Number(process.env.PORT) || 8080;
-const URL = `http://127.0.0.1:${PORT}/`;
 
+let PORT = 0;
+let URL = '';
 let server = null;
+let serverExited = false;
 let win = null;
 let quitting = false;
 
@@ -31,22 +32,14 @@ function startServer() {
   server.stdout.on('data', (d) => process.stdout.write('[server] ' + d));
   server.stderr.on('data', (d) => process.stderr.write('[server] ' + d));
   server.on('exit', (code) => {
+    serverExited = true;
     if (!quitting && code) console.error('[server] exited with code ' + code);
   });
 }
 
 function waitForServer(timeoutMs = 15000) {
-  const began = Date.now();
-  return new Promise((resolve) => {
-    const ping = () => {
-      const req = http.get(URL, (res) => { res.resume(); resolve(true); });
-      req.on('error', () => {
-        if (Date.now() - began > timeoutMs) resolve(false);
-        else setTimeout(ping, 200);
-      });
-    };
-    ping();
-  });
+  /* Our server, not merely something on the port — see port.js. */
+  return waitForOurServer(URL, { timeoutMs, exited: () => serverExited });
 }
 
 async function createWindow() {
@@ -74,7 +67,23 @@ function stopServer() {
   if (server && !server.killed) server.kill();
 }
 
-app.whenReady().then(() => {
+/* One app, one server: a second launch hands over to the window already
+ * open, instead of starting a second server on a fallback port whose saves
+ * (a page's saves live with its origin) the first window never sees. */
+const primary = app.requestSingleInstanceLock();
+if (!primary) app.quit();
+app.on('second-instance', () => {
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.focus();
+});
+
+app.whenReady().then(async () => {
+  if (!primary) return;
+  /* A PORT in the environment still wins; otherwise the first free one of
+   * 8080, 18080, 28080 — never one that another program already holds. */
+  PORT = Number(process.env.PORT) || await pickPort();
+  URL = `http://127.0.0.1:${PORT}/`;
   startServer();
   createWindow();
   app.on('activate', () => {

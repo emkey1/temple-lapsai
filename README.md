@@ -440,6 +440,12 @@ OS — into `dist/`. `npm run desktop:build` builds the **native installers** wi
 the game itself still needs nothing installed). `.github/workflows/release.yml` builds both and
 attaches them to a release; `.github/workflows/pages.yml` publishes the game to GitHub Pages.
 
+The desktop app serves the game on port 8080 when it is free. If another program already holds
+8080, the app falls back to 18080, then 28080. It loads a page only once that page answers
+`/api/status` as this game's server does. Saves live with the page's origin, so a game played on a
+fallback port keeps its own saves there. A second launch brings the open window forward instead of
+starting another server.
+
 The server binds to `127.0.0.1` by default; set `HOST=0.0.0.0` if you deliberately want it on the
 network. `POST /api/expand` refuses cross-origin requests and is rate-limited, because it spends
 your API key.
@@ -449,6 +455,7 @@ your API key.
 ```
 server.js           HTTP server, static serving, LLM proxy
 desktop/main.js     Electron shell: the server and the game in one window
+desktop/port.js     Which port the desktop server takes, and how it knows its own server
 lib/expansion.js    Re-exports public/js/expansion.js for the server
 lib/oracle.js       Which model answers the Library, and how to reach it
 lib/dialogue.js     The in-character system prompt for the speaking cast
