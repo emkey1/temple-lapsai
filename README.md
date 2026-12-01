@@ -473,6 +473,8 @@ public/js/
   party.js          The company on the state: the reins accessor, the colours, the one purse
   saveload.js       Save, load, the load-time repairs and the numbered save migrations
   undertakings.js   Quests taken, tracked and closed; standing with the seven orders, and their rivalries
+  gear.js           Using, wearing and handing over what the company carries; the belt; the purse
+  floormemo.js      What the company changed on each floor, kept so it regenerates as they left it
   main.js           UI controller: canvas renderer, HUD, panels, keyboard, save/load, library
 data/expansions.json  Persisted generated content (server-side; created on demand, git-ignored)
 ```
