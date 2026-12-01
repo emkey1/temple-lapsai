@@ -628,6 +628,12 @@ export class Game {
    * in, or the one you are already at. */
   travelTo(id) {
     const p = this.state.player;
+    /* The same rule the Scroll of Recall keeps: the map is a road, not an
+     * exit, and nobody walks off down one with something at their heels. */
+    if (this.currentFloor && !this.outOfCombat()) {
+      this.log('Not with something awake this close.');
+      return false;
+    }
     if (isTownId(id)) {
       if (p.dungeonId === id && p.floorIdx === 0) return false;
       if (isTownId(p.dungeonId)) {
