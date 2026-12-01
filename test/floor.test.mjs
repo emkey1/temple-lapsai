@@ -269,3 +269,28 @@ test('every leaf of a run of doors faces the same way', () => {
     }
   }
 });
+
+test('one body to a tile, and nobody standing on the loot', () => {
+  /* findSpot never asked what already stood where it pointed: measured, over
+   * a thousand stacked pairs in 1,200 floors, and the engine's lookups only
+   * ever find the first body on a tile. */
+  for (const d of DUNGEONS) {
+    for (let f = 0; f < d.floors; f++) {
+      for (let s = 0; s < 6; s++) {
+        const { floor } = floorOf(d.id, f, `stack-${d.id}-${f}-${s}`);
+        const bodies = new Map();
+        for (const m of floor.monsters) {
+          const k = m.x + ',' + m.y;
+          assert.ok(!bodies.has(k), `${d.id} floor ${f} seed ${s}: two monsters on ${k}`);
+          bodies.set(k, m);
+        }
+        const loot = new Set(floor.items.map((it) => it.x + ',' + it.y));
+        for (const n of floor.npcs || []) {
+          const k = n.x + ',' + n.y;
+          assert.ok(!bodies.has(k), `${d.id} floor ${f} seed ${s}: ${n.tpl.name} stands on a monster`);
+          assert.ok(!loot.has(k), `${d.id} floor ${f} seed ${s}: ${n.tpl.name} stands on the loot`);
+        }
+      }
+    }
+  }
+});
