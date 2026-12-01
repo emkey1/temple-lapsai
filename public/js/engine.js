@@ -24,6 +24,8 @@ import { itemStackKey } from './base.js';
 /* How much the pack holds. Named because the Gear tab shows it, and a limit
  * the player only discovers by hitting it is not a limit, it is a surprise. */
 export const PACK_LIMIT = 32;
+/* How far a scroll or a wand reaches: Firebolt's seven paces, in sight. */
+export const ITEM_RANGE = 7;
 
 /* A pile of gold is coin and goes to the purse the moment it is touched; every
  * other treasure is a thing you carry and sell. A coin with no template id at
@@ -4512,7 +4514,8 @@ export class Game {
       /* A refused draught costs neither the flask nor the turn. */
       if (this.consumeItem(item, fx) === false) return;
     } else if (item.kind === 'wand') {
-      this.castWand(item);
+      /* A wand with nothing to point at is held, like a refused draught. */
+      if (this.castWand(item) === false) return;
     } else if (isWorn(item)) {
       this.equip(item);
       return;
@@ -4565,14 +4568,17 @@ export class Game {
     p.belt[loop] = next.uid;
   }
 
+  /* WHAT A SCROLL OR A WAND CAN REACH: the nearest living thing in the light,
+   * at Firebolt's seven paces — the same search the workings use. Both used to
+   * take the nearest monster on the whole FLOOR, seen or not, dead or not, so
+   * a Scroll of Flame read in a quiet room burned something twenty tiles off
+   * through three walls. */
+  itemTarget() {
+    return this.damageTargets({ range: ITEM_RANGE })[0] || null;
+  }
+
   scrollFlame(dice) {
-    const p = this.state.player;
-    const floor = this.currentFloor;
-    let target = null, best = 1e9;
-    for (const m of floor.monsters) {
-      const d = dist1(m, p);
-      if (d < best) { best = d; target = m; }
-    }
+    const target = this.itemTarget();
     /* Nothing to burn, nothing spent: the refused-draught law. */
     if (!target) { this.log('The flame finds nothing to burn — the scroll stays rolled.'); return false; }
     const dmg = evaluateDice(dice, this.rngOfTurn());
@@ -4585,10 +4591,15 @@ export class Game {
   castWand(item) {
     const p = this.state.player;
     const fx = item.effects || {};
-    if ((fx.charges || 0) <= 0) { this.log('The ' + item.name + ' is spent.'); return; }
+    if ((fx.charges || 0) <= 0) { this.log('The ' + item.name + ' is spent.'); return false; }
+    const spell = fx.spell;
+    const aimed = spell === 'heal' ? null : this.itemTarget();
+    if (spell !== 'heal' && !aimed) {
+      this.log('The wand finds nothing in the light to point at — you hold it.');
+      return false;
+    }
     fx.charges--;
     const r = this.rngOfTurn();
-    const spell = fx.spell;
     if (spell === 'heal') {
       /* Wands written before the heal was data still roll the old 1d6+3 —
        * and a healing wand, like a healing touch, favours whoever in reach
@@ -4597,13 +4608,7 @@ export class Game {
       const v = this.applyHeal(fx.heal ? evaluateDice(fx.heal, r) : r.d(6) + 3, healFractionForItem(item), mark);
       this.log('The wand warms ' + (mark === p ? 'you' : mark.name) + ': +' + v + ' HP. (' + fx.charges + ' charges)');
     } else {
-      const floor = this.currentFloor;
-      let target = null, best = 1e9;
-      for (const m of floor.monsters) {
-        const d = dist1(m, p);
-        if (d < best) { best = d; target = m; }
-      }
-      if (!target) { this.log('The wand fizzles: no target.'); return; }
+      const target = aimed;
       const dmg = r.d(6) + 1;
       this.log('The wand of ' + spell + ' lances the ' + target.t.name + ' for ' + dmg + '!');
       target.hp -= dmg;
