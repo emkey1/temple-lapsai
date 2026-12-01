@@ -270,13 +270,28 @@ export function riteById(id) {
   return RITES.find((r) => r.id === id) || null;
 }
 
-/* How many times a rite has already been laid on the thing. */
+/* How many times a rite has already been laid on the thing.
+ *
+ * It read the item's whole bonus as rites already paid for, so a thing that
+ * came with a bonus of its own was charged as if the Lector had worked it
+ * before: the first Warding on Plate cost 1,117 gold against 203 for an item
+ * of the same tier and value without one, and a cursed -2 blade fell to the
+ * 25-gold floor. The rites laid are recorded on the item now. A thing worked
+ * before the record existed has its count worked out from its template: what
+ * it carries now, less what it was made with, less any enchantment it was
+ * found with. */
+const RITE_FIELD = { keen: 'toHit', ward: 'acBonus', deep: 'resist' };
 export function riteCount(it, riteId) {
-  const fx = (it && it.effects) || {};
-  if (riteId === 'keen') return fx.toHit || 0;
-  if (riteId === 'ward') return fx.acBonus || 0;
-  if (riteId === 'deep') return fx.resist || 0;
-  return 0;
+  if (!it || !RITE_FIELD[riteId]) return 0;
+  if (it.rites && Number.isFinite(it.rites[riteId])) return Math.max(0, it.rites[riteId]);
+  const field = RITE_FIELD[riteId];
+  const now = Number((it.effects || {})[field]) || 0;
+  const tpl = it.id ? getItemTemplate(it.id) : null;
+  if (!tpl) return 0;
+  const made = Number((tpl.effects || {})[field]) || 0;
+  /* applyMagic and applyCurse move toHit and acBonus by the magic level. */
+  const found = field === 'resist' || !it.magicLevel ? 0 : (it.cursed ? -it.magicLevel : it.magicLevel);
+  return Math.max(0, Math.round(now - made - found));
 }
 
 export function enchantCost(it, game, rite) {
@@ -294,7 +309,9 @@ export function enchantItem(game, it, riteId) {
   const cost = enchantCost(it, game, rite);
   if (game.purse() < cost) { game.log('The rite asks ' + cost + ' gold, and your purse says no.'); return false; }
   game.spendGold(cost);
+  const laid = riteCount(it, rite.id);
   rite.apply(it);
+  it.rites = { ...(it.rites || {}), [rite.id]: laid + 1 };
   game.log(rite.name + ' (' + rite.got + '): ' + rite.did + '. (' + cost + ' gold)');
   if (game.journal) game.journal('The Lector laid ' + rite.name + ' on ' + it.name + ' for ' + cost + ' gold.');
   return true;
