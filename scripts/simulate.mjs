@@ -288,18 +288,26 @@ function dungeonTurn(g, st) {
    *    (behind a wall or a locked seam) is skipped, not searched at. */
   const boss = hostiles(g).find((m) => m.boss);
   const bossFloor = !!(floor.isLast && boss);
+  /* THE BOSS FLOOR IS A FLOOR FIRST. Its ordinary monsters hold the most
+   * experience in the dungeon — Temple floor four alone is the step from
+   * level three to five, which is the level the Demon was measured against —
+   * and the bot used to walk past all of it to the den, meeting the god two
+   * levels short and losing most of the company. Clear the floor while the
+   * boss sleeps; once it is awake, commit to it: chasing an add then is time
+   * the god spends killing a member one at a time. */
+  const bossAwake = !!(bossFloor && boss.aggro);
   const cands = [];
-  if (bossFloor) cands.push({ kind: 'monster', m: boss });
+  if (bossAwake) cands.push({ kind: 'monster', m: boss });
   /* A monster at your heels bars the descent ("Something at your heels..."),
-   * so clear the ones within a step or two before trying the stairs. NOT on the
-   * boss floor, though: there the boss is the win, and chasing an add is time
-   * the Demon spends killing a member one at a time. Commit to the god. */
-  if (!bossFloor) {
-    for (const m of sortTargets(hostiles(g).filter((m) => cheb(m, p) <= 2), p)) cands.push({ kind: 'monster', m });
-    /* On a floor that is not the last, clear it before moving on: experience is
-     * the only armour that never comes off, and the boss waits whole no matter
-     * how many times you retreat from it. */
-    if (!floor.isLast) for (const m of sortTargets(hostiles(g).filter((m) => cheb(m, p) > 2), p)) cands.push({ kind: 'monster', m });
+   * so clear the ones within a step or two before trying the stairs. */
+  if (!bossAwake) {
+    const adds = hostiles(g).filter((m) => !m.boss);
+    for (const m of sortTargets(adds.filter((m) => cheb(m, p) <= 2), p)) cands.push({ kind: 'monster', m });
+    /* Clear the floor before moving on: experience is the only armour that
+     * never comes off, and the boss waits whole no matter how many times you
+     * retreat from it. */
+    for (const m of sortTargets(adds.filter((m) => cheb(m, p) > 2), p)) cands.push({ kind: 'monster', m });
+    if (bossFloor) cands.push({ kind: 'monster', m: boss });
   }
   for (const it of (floor.items || []).filter((x) => !x.auto)) cands.push({ kind: 'item', x: it.x, y: it.y });
   /* On the last floor the way on is back up — but you ARRIVE on the up-stair,
