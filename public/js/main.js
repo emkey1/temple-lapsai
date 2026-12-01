@@ -21,7 +21,7 @@ import {
 } from './sprites.js';
 import { findPath } from './path.js';
 import { esc, num } from './html.js';
-import { mergeRegistry, sanitizeRegistry, sanitizeEntry, isSafeId } from './registry.js';
+import { mergeRegistry, sanitizeRegistry, installExpansion as installInto } from './registry.js';
 import { memberPortrait, npcPortrait } from './portraits.js';
 import { ISO, isoToScreen, screenToIso, diamondPath, paintOrder, makeViewTest } from './iso.js';
 import {
@@ -4699,74 +4699,11 @@ async function forgetOracle() {
   }
 }
 
-/* The engine reads `props`. Expansions written before the content contract
- * existed carry `properties`; accept both so old data still behaves. */
-function normaliseMonster(m) {
-  if (!m || typeof m !== 'object') return m;
-  if (!Array.isArray(m.props) && Array.isArray(m.properties)) {
-    return { ...m, props: m.properties };
-  }
-  return m;
-}
-
+/* installExpansion lives in registry.js, so the robot delver folds a Library
+ * file through the very same code; this only says what level the company is
+ * at, which caps the gate a written sanctum opens at. */
 function installExpansion(exp) {
-  if (!exp || typeof exp !== 'object') return false;
-  const type = exp.type || exp._t;
-  if (type === 'dungeon') {
-    const id = exp.id || ('exp-' + Math.random().toString(36).slice(2, 8));
-    /* An expansions file can be edited by hand or handed over, so what it
-     * says is checked here as well as on the server that first wrote it. */
-    if (!isSafeId(id)) return false;
-    /* Returning the id (not bare true) lets a fresh commission be signposted
-     * against the gates it was actually registered with. */
-    if (registry.dungeons.some((d) => d.id === id)) return id;
-    const monsters = (Array.isArray(exp.monsters) ? exp.monsters : [])
-      .map((m, i) => sanitizeEntry('monsters', { ...normaliseMonster(m), id: id + '-m' + i }))
-      .filter(Boolean);
-    const boss = exp.boss ? sanitizeEntry('monsters', { ...normaliseMonster(exp.boss), id: id + '-boss' }) : null;
-    if (boss) registry.monsters = registry.monsters.filter((m) => m.id !== boss.id);
-    if (boss) registry.monsters.push(boss);
-    for (const m of monsters) {
-      registry.monsters = registry.monsters.filter((x) => x.id !== m.id);
-      registry.monsters.push(m);
-    }
-    /* The gate the company may actually open: the model's floor, capped at the
-     * company's own level. The chart's band is floored to the same number, so
-     * the sign and the door never disagree. */
-    const gate = Math.min(num(exp.minLevel), game ? game.companyLevel() : num(exp.minLevel));
-    registry.dungeons.push(sanitizeEntry('dungeons', {
-      id, type: 'dungeon',
-      name: exp.name, title: exp.title, flavor: exp.flavor,
-      floors: exp.floors || 3, theme: exp.theme || 'temple', threat: exp.threat || 0,
-      monsterWeights: [...monsters.map((m) => m.id), boss ? boss.id : null].filter(Boolean),
-      bossId: boss ? boss.id : null,
-      requires: exp.requires || 'temple',
-      /* The strength it was cut for — capped at the company's own level.
-       * The generator pitches the boss at the leader, but it can overshoot the
-       * company, and XP down here is finite: nothing respawns, so a gate the
-       * company cannot reach is not pacing, it is a wall. A written sanctum
-       * must never be a door the company that commissioned it cannot open. */
-      minLevel: gate,
-      /* The band THE REGION prints, its floor capped to match the gate so the
-       * sign and the door agree. */
-      level: gate ? [gate, Math.max(gate, Array.isArray(exp.level) ? (exp.level[1] || gate) : gate + 3)] : null,
-      region: exp.region || null,
-      regionNote: exp.regionNote || '',
-      written: true,
-    }));
-    return id;
-  }
-  const lists = { monster: 'monsters', item: 'items', ability: 'abilities' };
-  if (lists[type]) {
-    const key = lists[type];
-    const id = exp.id || ('exp-' + Math.random().toString(36).slice(2, 8));
-    const clean = sanitizeEntry(key, { ...(type === 'monster' ? normaliseMonster(exp) : exp), id });
-    if (!clean) return false;
-    registry[key] = registry[key].filter((x) => x.id !== id);
-    registry[key].push(clean);
-    return true;
-  }
-  return false;
+  return installInto(registry, exp, { companyLevel: game ? game.companyLevel() : undefined });
 }
 
 async function fetchExpansions() {
