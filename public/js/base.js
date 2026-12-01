@@ -441,9 +441,14 @@ export const MONSTERS = [
 
   /* THE DROWNED QUARTER'S OWN. The sunken lower town off the Far Reach: what
    * the sea kept, and then gave back, and then kept walking. */
-  M('drowned-thing', 'Drowned Thing', 'd', 4, 16, 9, 2, '1d8', 70, 6, 22, ['undead', 'aquatic'], 'Somebody the water kept a while and gave back, still walking, still in their coat.'),
-  M('brine-hound', 'Brine Hound', 'b', 5, 22, 8, 3, '1d8', 85, 8, 26, ['aquatic', 'pack'], 'It hunts the flooded streets in a pack, and it does not tire, and it does not breathe.'),
-  M('silt-wretch', 'Silt Wretch', 'w', 6, 26, 7, 3, '2d6', 110, 10, 32, ['undead', 'poison'], 'Crusted with the silt of the lower town, and smells of exactly that.'),
+  /* THE QUARTER'S OWN, sized for where they live. They were written at tiers
+   * four to six for an area signed for levels twelve to fifteen, and the depth
+   * band shut every one of them out; they now stand with the quarter's other
+   * creatures (wraiths and spectres at seven, otyughs at eight), on the
+   * bestiary's own curve for that tier. */
+  M('drowned-thing', 'Drowned Thing', 'd', 7, 38, 5, 4, '1d10+1', 180, 20, 55, ['undead', 'aquatic'], 'Somebody the water kept a while and gave back, still walking, still in their coat.'),
+  M('brine-hound', 'Brine Hound', 'b', 7, 32, 5, 5, '2d4+1', 170, 18, 50, ['aquatic', 'pack'], 'It hunts the flooded streets in a pack, and it does not tire, and it does not breathe.'),
+  M('silt-wretch', 'Silt Wretch', 'w', 8, 48, 5, 5, '2d6+1', 220, 28, 84, ['undead', 'poison'], 'Crusted with the silt of the lower town, and smells of exactly that.'),
   { ...M('tidewright', 'The Tidewright', 'W', 12, 170, 2, 7, '3d8', 1100, 250, 500, ['intelligent', 'aquatic', 'cursed'], 'It kept the sluices, and when the water came it went on keeping them; it still does, under the green water, in the drowned quarter it will not stop tending.', 2),
     attacks: [
       { name: 'slam', damage: { dice: 1, sides: 8, bonus: 2 } },
@@ -453,9 +458,12 @@ export const MONSTERS = [
 
   /* THE EMBERWORKS' OWN. A foundry cut into the west hill that was never shut
    * down: the fire was banked, not put out, and the shift never changed. */
-  M('cinder-hound', 'Cinder Hound', 'c', 4, 18, 8, 3, '1d6', 80, 8, 28, ['pack'], 'A dog-shaped heat that leaves paw-prints of fused ash.'),
-  M('emberling', 'Emberling', 'e', 6, 18, 7, 4, '1d6', 100, 6, 24, ['ranged'], 'A spark with an opinion, flitting just out of arm\u2019s reach.', 2),
-  M('forge-wight', 'Forge-Wight', 'F', 6, 26, 6, 4, '1d10', 120, 12, 36, ['undead'], 'A smith who never clocked off, still swinging at a bar of metal that is no longer there.'),
+  /* THE FOUNDRY'S OWN, likewise: the Emberworks' floors draw tiers seven to
+   * nine (slag golems, ash wraiths, bellows-fiends, fire elementals), and its
+   * own shift was written at four to six and never drawn at all. */
+  M('cinder-hound', 'Cinder Hound', 'c', 7, 32, 6, 4, '2d4+1', 165, 18, 50, ['pack'], 'A dog-shaped heat that leaves paw-prints of fused ash.'),
+  M('emberling', 'Emberling', 'e', 7, 28, 4, 5, '1d8+1', 170, 16, 48, ['ranged'], 'A spark with an opinion, flitting just out of arm\u2019s reach.', 2),
+  M('forge-wight', 'Forge-Wight', 'F', 8, 48, 5, 5, '1d12+2', 220, 28, 84, ['undead'], 'A smith who never clocked off, still swinging at a bar of metal that is no longer there.'),
   M('slag-golem', 'Slag Golem', 'G', 7, 46, 3, 4, '2d6', 170, 18, 50, ['trap'], 'Cooled furnace-dross, walking, and glad of the weight.'),
   M('ash-wraith', 'Ash Wraith', 'a', 7, 36, 5, 5, '2d6', 190, 20, 55, ['undead'], 'What the flue let out and would not take back.'),
   M('bellows-fiend', 'Bellows-Fiend', 'B', 7, 40, 6, 5, '2d6', 200, 22, 60, ['ranged'], 'It breathes in and the whole room grows bright, and then hot.'),
@@ -633,7 +641,7 @@ export const DUNGEONS = [
      * Drowned-warren things: leeches and wererats in the water, ghasts and a
      * wraith in the silt, an ogre and a troll in the big drains, a gelatinous
      * cube that IS the drain, and an otyugh minding it. */
-    monsterWeights: ['giant-snake', 'wererat', 'giant-leech', 'ghast', 'wraith', 'ogre', 'gelatinous-cube', 'otyugh', 'displacer-beast', 'minotaur', 'troll', 'umber-hulk'],
+    monsterWeights: ['giant-snake', 'wererat', 'giant-leech', 'ghast', 'wraith', 'spectre', 'ogre', 'gelatinous-cube', 'otyugh', 'displacer-beast', 'minotaur', 'troll', 'umber-hulk'],
     bossId: 'umber-hulk',
   },
   {
@@ -695,7 +703,7 @@ export const DROWNED = {
   threat: 5,
   level: [12, 15],
   requires: 'serpent',
-  monsterWeights: ['drowned-thing', 'brine-hound', 'silt-wretch', 'wraith', 'spectre', 'otyugh', 'umber-hulk'],
+  monsterWeights: ['drowned-thing', 'brine-hound', 'silt-wretch', 'otyugh', 'umber-hulk'],
   /* The quarter's own, always in its water — see resolveMonsterPool. */
   signature: ['drowned-thing', 'brine-hound', 'silt-wretch'],
   bossId: 'tidewright',
